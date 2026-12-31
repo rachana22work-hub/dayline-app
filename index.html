@@ -79,7 +79,7 @@
           <strong>My workspace</strong>
           <span>Personal</span>
         </div>
-        <button class="more-button" aria-label="More options">•••</button>
+        <button class="more-button" id="profileButton" aria-label="Open profile">•••</button>
       </div>
     </div>
   </aside>
@@ -99,6 +99,9 @@
         </button>
         <button class="iphone-install-button" id="iphoneInstallButton" type="button" aria-label="Install on iPhone">
           <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+        </button>
+        <button class="mobile-profile-button" id="mobileProfileButton" type="button" aria-label="Open profile">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 5-7 8-7s7 2 8 7"/></svg>
         </button>
         <button class="add-button" id="addTaskButton"><span>＋</span> Add task</button>
       </div>
@@ -251,6 +254,34 @@
         <li><span>2</span><div><strong>Add to Home Screen</strong><small>Tap Add in the top-right corner</small></div></li>
       </ol>
       <button class="install-done" id="installDone">Got it</button>
+    </div>
+  </section>
+
+  <section class="profile-sheet" id="profileSheet" aria-label="Profile settings">
+    <button class="profile-backdrop" id="profileBackdrop" aria-label="Close profile"></button>
+    <div class="profile-dialog" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
+      <div class="profile-dialog-head">
+        <div>
+          <span>PERSONAL SETTINGS</span>
+          <h2 id="profileTitle">My profile</h2>
+        </div>
+        <button id="profileClose" aria-label="Close profile">×</button>
+      </div>
+
+      <label class="profile-field" for="profileNameInput">
+        <span>Name</span>
+        <input id="profileNameInput" maxlength="40" autocomplete="name" placeholder="Enter your name" />
+      </label>
+
+      <label class="notification-field" for="notificationToggle">
+        <div>
+          <strong>Daily task reminder</strong>
+          <span id="notificationStatus">Get notified about pending tasks</span>
+        </div>
+        <input id="notificationToggle" type="checkbox" role="switch" />
+      </label>
+
+      <button class="profile-save" id="profileSave">Save changes</button>
     </div>
   </section>
 

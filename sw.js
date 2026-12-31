@@ -1,4 +1,4 @@
-const CACHE_NAME = "dayline-v8";
+const CACHE_NAME = "dayline-v9";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -45,5 +45,21 @@ self.addEventListener("fetch", (event) => {
         return response;
       })
       .catch(() => caches.match(event.request))
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    clients.matchAll({ type: "window", includeUncontrolled: true }).then((windowClients) => {
+      const url = new URL("./", self.location.origin).href;
+      for (const client of windowClients) {
+        if ("focus" in client) {
+          client.navigate(url);
+          return client.focus();
+        }
+      }
+      return clients.openWindow(url);
+    })
   );
 });

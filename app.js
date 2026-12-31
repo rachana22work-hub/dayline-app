@@ -584,6 +584,129 @@ if (localStorage.getItem(THEME_KEY) === "dark") {
   document.body.classList.add("dark");
 }
 
+const profileSheet = $("#profileSheet");
+const profileNameInput = $("#profileNameInput");
+const notificationToggle = $("#notificationToggle");
+const notificationStatus = $("#notificationStatus");
+
+function setProfileName(name) {
+  const cleanName = name.trim();
+  if (!cleanName) return false;
+  localStorage.setItem("dayline-profile-name", cleanName);
+  const profileName = document.querySelector(".profile strong");
+  const avatar = document.querySelector(".avatar");
+  if (profileName) profileName.textContent = `${cleanName}’s workspace`;
+  if (avatar) avatar.textContent = cleanName.charAt(0).toUpperCase();
+  return true;
+}
+
+function openProfile() {
+  profileNameInput.value = localStorage.getItem("dayline-profile-name") || "";
+  notificationToggle.checked = localStorage.getItem("dayline-daily-reminders") === "enabled";
+  updateNotificationStatus();
+  profileSheet.classList.add("open");
+  window.setTimeout(() => profileNameInput.focus(), 220);
+}
+
+function closeProfile() {
+  profileSheet.classList.remove("open");
+}
+
+function updateNotificationStatus() {
+  if (!("Notification" in window)) {
+    notificationStatus.textContent = "Notifications are not supported by this browser";
+    notificationToggle.disabled = true;
+  } else if (Notification.permission === "denied") {
+    notificationStatus.textContent = "Blocked — enable notifications in Safari settings";
+  } else if (notificationToggle.checked) {
+    notificationStatus.textContent = "Daily reminders enabled";
+  } else {
+    notificationStatus.textContent = "Get notified about pending tasks";
+  }
+}
+
+async function showPendingTaskNotification() {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  if (localStorage.getItem("dayline-daily-reminders") !== "enabled") return;
+
+  const today = toDateKey(new Date());
+  const pending = getTasksForDate(today).filter((task) => !task.completed);
+  if (!pending.length) return;
+
+  const lastReminder = localStorage.getItem("dayline-last-reminder-date");
+  if (lastReminder === today) return;
+
+  const name = localStorage.getItem("dayline-profile-name");
+  const title = name ? `Hi ${name}, you have pending tasks` : "You have pending tasks";
+  const body = `${pending.length} task${pending.length === 1 ? " remains" : "s remain"} for today.`;
+
+  if ("serviceWorker" in navigator) {
+    const registration = await navigator.serviceWorker.ready;
+    await registration.showNotification(title, {
+      body,
+      icon: "./icon.svg",
+      badge: "./icon.svg",
+      tag: "dayline-daily-tasks",
+      data: { url: "./" }
+    });
+  } else {
+    new Notification(title, { body, icon: "./icon.svg", tag: "dayline-daily-tasks" });
+  }
+  localStorage.setItem("dayline-last-reminder-date", today);
+}
+
+$("#profileButton").addEventListener("click", openProfile);
+$("#mobileProfileButton").addEventListener("click", openProfile);
+$("#profileClose").addEventListener("click", closeProfile);
+$("#profileBackdrop").addEventListener("click", closeProfile);
+$("#profileSave").addEventListener("click", async () => {
+  const saved = setProfileName(profileNameInput.value);
+  if (!saved) {
+    profileNameInput.focus();
+    return;
+  }
+
+  if (notificationToggle.checked) {
+    if ("Notification" in window) {
+      const permission = Notification.permission === "granted"
+        ? "granted"
+        : await Notification.requestPermission();
+      if (permission === "granted") {
+        localStorage.setItem("dayline-daily-reminders", "enabled");
+        await showPendingTaskNotification();
+      } else {
+        notificationToggle.checked = false;
+        localStorage.setItem("dayline-daily-reminders", "disabled");
+      }
+    } else {
+      notificationToggle.checked = false;
+    }
+  } else {
+    localStorage.setItem("dayline-daily-reminders", "disabled");
+  }
+
+  updateNotificationStatus();
+  render();
+  closeProfile();
+});
+
+notificationToggle.addEventListener("change", updateNotificationStatus);
+
+if (localStorage.getItem("dayline-daily-reminders") === "enabled") {
+  window.setTimeout(showPendingTaskNotification, 1500);
+  window.setInterval(showPendingTaskNotification, 60 * 60 * 1000);
+}
+
+const initialProfileName = localStorage.getItem("dayline-profile-name");
+if (initialProfileName) {
+  const profileName = document.querySelector(".profile strong");
+  const avatar = document.querySelector(".avatar");
+  if (profileName) profileName.textContent = `${initialProfileName}’s workspace`;
+  if (avatar) avatar.textContent = initialProfileName.charAt(0).toUpperCase();
+  notificationToggle.checked = localStorage.getItem("dayline-daily-reminders") === "enabled";
+  updateNotificationStatus();
+}
+
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
