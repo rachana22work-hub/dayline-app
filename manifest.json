@@ -1,0 +1,17 @@
+{
+  "name": "Dayline — Daily Todo",
+  "short_name": "Dayline",
+  "description": "A friendly daily, monthly, and yearly task tracker.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f7f8f5",
+  "theme_color": "#2f7d64",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

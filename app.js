@@ -1,0 +1,709 @@
+const STORAGE_KEY = "dayline-tasks-v1";
+const STORAGE_BACKUP_KEY = "dayline-tasks-backup-v1";
+const THEME_KEY = "dayline-theme";
+const ONBOARDING_KEY = "dayline-onboarding-v1";
+
+const $ = (selector) => document.querySelector(selector);
+const taskList = $("#taskList");
+const taskComposer = $("#taskComposer");
+const taskInput = $("#taskInput");
+
+let selectedDate = toDateKey(new Date());
+let activeView = "day";
+let tasks = loadTasks();
+
+const POWER_PRINCIPLES = [
+  { text: "Win attention by doing the work before asking to be seen.", law: "Law 6 · Cultivate attention" },
+  { text: "Move calmly: not every disagreement deserves your energy.", law: "Law 9 · Win through action" },
+  { text: "Keep your next step visible only to the person who needs to see it.", law: "Law 3 · Guard your intentions" },
+  { text: "Make small promises, keep them, and let consistency create trust.", law: "Law 43 · Win hearts and minds" },
+  { text: "Choose depth over noise; mastery makes the room notice.", law: "Law 7 · Let others work for you" },
+  { text: "Preserve your options until action becomes unmistakably clear.", law: "Law 29 · Plan for the end" },
+  { text: "Use a quiet pause to turn reaction into a better decision.", law: "Law 36 · Ignore what distracts" },
+  { text: "Build allies through useful, specific acts—never empty promises.", law: "Law 10 · Avoid the unhappy" },
+  { text: "Let your actions set the standard while your ego stays in the background.", law: "Law 1 · Rise without conflict" },
+  { text: "Every finished task is a smaller world brought under control.", law: "Law 16 · Create strategic scarcity" },
+  { text: "Make room for reflection, then move with precision.", law: "Law 32 · Master timing" },
+  { text: "End the day with evidence of progress, not only intention.", law: "Law 35 · Master the moment" }
+];
+
+function renderDailyQuote() {
+  const today = new Date();
+  const index = Math.floor(
+    (Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) - Date.UTC(today.getFullYear(), 0, 0)) / 86400000
+  ) % POWER_PRINCIPLES.length;
+  const principle = POWER_PRINCIPLES[index];
+  $("#dailyQuote").textContent = principle.text;
+  $("#dailyQuoteSource").textContent = `Daily principle · ${principle.law}`;
+}
+
+function toDateKey(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function fromDateKey(key) {
+  const [year, month, day] = key.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
+
+function loadTasks() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (Array.isArray(saved)) return saved;
+  } catch (_) {}
+
+  try {
+    const backup = JSON.parse(localStorage.getItem(STORAGE_BACKUP_KEY));
+    if (Array.isArray(backup)) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(backup));
+      return backup;
+    }
+  } catch (_) {}
+
+  const today = toDateKey(new Date());
+  if (localStorage.getItem(ONBOARDING_KEY) !== "complete") {
+    return [];
+  }
+  return [
+    { id: createId(), title: "Review project priorities", date: today, completed: true, category: "Work" },
+    { id: createId(), title: "Finish FDE learning session", date: today, completed: false, category: "Learning" },
+    { id: createId(), title: "Take a 30-minute walk", date: today, completed: false, category: "Personal" },
+    { id: createId(), title: "Plan tomorrow’s schedule", date: today, completed: false, category: "Planning" }
+  ];
+}
+
+function createId() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `task-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function saveTasks() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+  localStorage.setItem(STORAGE_BACKUP_KEY, JSON.stringify(tasks));
+}
+
+function escapeHtml(value) {
+  return value.replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
+  })[char]);
+}
+
+function getTasksForDate(dateKey) {
+  const exact = tasks.filter((task) => task.date === dateKey);
+  const expanded = [];
+  const seen = new Set();
+
+  exact.forEach((task) => {
+    const key = `${task.seriesId || task.id}:${task.date}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      expanded.push(task);
+    }
+  });
+
+  const date = fromDateKey(dateKey);
+  tasks.forEach((task) => {
+    if (!task.repeat || task.repeat === "none" || !task.seriesId) return;
+    const start = fromDateKey(task.date);
+    if (date < start) return;
+
+    let matches = false;
+    if (task.repeat === "daily") matches = true;
+    if (task.repeat === "weekly") {
+      matches = Math.floor((date - start) / 86400000) % 7 === 0;
+    }
+    if (task.repeat === "monthly") {
+      matches = date.getDate() === start.getDate();
+    }
+    if (task.repeat === "yearly") {
+      matches = date.getFullYear() === start.getFullYear();
+    }
+    if (!matches) return;
+
+    const key = `${task.seriesId}:${dateKey}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    expanded.push({
+      ...task,
+      id: `${task.seriesId}:${dateKey}`,
+      date: dateKey,
+      occurrenceOf: task.seriesId
+    });
+  });
+
+  return expanded;
+}
+
+function getPeriodTasks() {
+  const selected = fromDateKey(selectedDate);
+  if (activeView === "history") {
+    return getExpandedTasksBetween(new Date(selected.getFullYear(), 0, 1), new Date(selected.getFullYear(), 11, 31))
+      .sort((a, b) => b.date.localeCompare(a.date));
+  }
+  if (activeView === "year") {
+    return getExpandedTasksBetween(new Date(selected.getFullYear(), 0, 1), new Date(selected.getFullYear(), 11, 31));
+  }
+  if (activeView === "month") {
+    return getExpandedTasksBetween(
+      new Date(selected.getFullYear(), selected.getMonth(), 1),
+      new Date(selected.getFullYear(), selected.getMonth() + 1, 0)
+    );
+  }
+  return getTasksForDate(selectedDate);
+}
+
+function getExpandedTasksBetween(start, end) {
+  const expanded = [];
+  const seen = new Set();
+  const current = new Date(start);
+  while (current <= end) {
+    getTasksForDate(toDateKey(current)).forEach((task) => {
+      const key = `${task.seriesId || task.id}:${task.date}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        expanded.push(task);
+      }
+    });
+    current.setDate(current.getDate() + 1);
+  }
+  return expanded;
+}
+
+function calculatePercent(items) {
+  if (!items.length) return 0;
+  return Math.round((items.filter((task) => task.completed).length / items.length) * 100);
+}
+
+function repeatLabel(repeat) {
+  return {
+    daily: "Repeats every day",
+    weekly: "Repeats every week",
+    monthly: "Repeats every month",
+    yearly: "Repeats every day this year"
+  }[repeat] || "Repeats";
+}
+
+function getRepeatDates(startDateKey, repeat) {
+  const start = fromDateKey(startDateKey);
+  if (repeat === "none") return [startDateKey];
+
+  if (repeat === "daily") {
+    const dates = [];
+    const current = new Date(start);
+    for (let index = 0; index < 366 * 50; index++) {
+      dates.push(toDateKey(current));
+      current.setDate(current.getDate() + 1);
+    }
+    return dates;
+  }
+
+  if (repeat === "yearly") {
+    const dates = [];
+    const end = new Date(start.getFullYear(), 11, 31);
+    const current = new Date(start.getFullYear(), 0, 1);
+    while (current <= end) {
+      dates.push(toDateKey(current));
+      current.setDate(current.getDate() + 1);
+    }
+    return dates;
+  }
+
+  const dates = [];
+  const end = new Date(start.getFullYear(), 11, 31);
+  const current = new Date(start);
+  const step = repeat === "weekly" ? 7 : 1;
+  const monthTarget = start.getDate();
+
+  while (current <= end) {
+    if (repeat === "monthly") {
+      const daysInMonth = new Date(current.getFullYear(), current.getMonth() + 1, 0).getDate();
+      current.setDate(Math.min(monthTarget, daysInMonth));
+      dates.push(toDateKey(current));
+      current.setMonth(current.getMonth() + 1);
+    } else {
+      dates.push(toDateKey(current));
+      current.setDate(current.getDate() + step);
+    }
+  }
+  return dates;
+}
+
+function renderDateStrip() {
+  const date = fromDateKey(selectedDate);
+  const strip = $("#dateStrip");
+  strip.innerHTML = "";
+  for (let offset = -3; offset <= 3; offset++) {
+    const current = new Date(date);
+    current.setDate(date.getDate() + offset);
+    const key = toDateKey(current);
+    const button = document.createElement("button");
+    button.className = "date-item";
+    if (key === selectedDate) button.classList.add("active");
+    if (getTasksForDate(key).length) button.classList.add("has-task");
+    button.innerHTML = `<span>${current.toLocaleDateString("en-US", { weekday: "short" })}</span><strong>${current.getDate()}</strong>`;
+    button.addEventListener("click", () => {
+      selectedDate = key;
+      activeView = "day";
+      setActiveNav();
+      render();
+    });
+    strip.appendChild(button);
+  }
+}
+
+function renderTasks() {
+  const selected = fromDateKey(selectedDate);
+  const items = getPeriodTasks();
+  $("#taskCount").textContent = `${items.length} ${items.length === 1 ? "task" : "tasks"}`;
+
+  if (!items.length) {
+    taskList.innerHTML = `<div class="empty-state"><strong>Nothing here yet</strong><span>Add a task and build your momentum.</span></div>`;
+    return;
+  }
+
+  const visibleItems = activeView === "day"
+    ? items
+    : activeView === "history"
+      ? items.slice().sort((a, b) => b.date.localeCompare(a.date))
+      : items.slice().sort((a, b) => a.date.localeCompare(b.date));
+
+  taskList.innerHTML = visibleItems.map((task) => {
+    const dateLabel = activeView === "day"
+      ? (task.category || "Task")
+      : fromDateKey(task.date).toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+          year: activeView === "history" ? "numeric" : undefined
+        });
+    return `
+      <article class="task-item ${task.completed ? "completed" : ""}" data-id="${task.id}">
+        <button class="check-button" aria-label="${task.completed ? "Mark incomplete" : "Mark complete"}">${task.completed ? "✓" : ""}</button>
+        <div>
+          <span class="task-name">${escapeHtml(task.title)}</span>
+          ${task.description ? `<span class="task-description">${escapeHtml(task.description)}</span>` : ""}
+          ${task.repeat && task.repeat !== "none" ? `<span class="task-repeat"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.5 9A7 7 0 0 1 18 6l2 2M17.5 15A7 7 0 0 1 6 18l-2-2"/></svg>${repeatLabel(task.repeat)}</span>` : ""}
+          <span class="task-meta">${dateLabel}</span>
+        </div>
+        <button class="delete-button" aria-label="Delete task">×</button>
+      </article>`;
+  }).join("");
+
+  taskList.querySelectorAll(".task-item").forEach((item) => {
+    const id = item.dataset.id;
+    item.querySelector(".check-button").addEventListener("click", () => toggleTask(id));
+    item.querySelector(".delete-button").addEventListener("click", () => deleteTask(id));
+  });
+}
+
+function renderProgress() {
+  const items = getPeriodTasks();
+  const completed = items.filter((task) => task.completed).length;
+  const percent = calculatePercent(items);
+  $("#progressPercent").textContent = `${percent}%`;
+  $("#progressRing").style.setProperty("--percent", `${percent * 3.6}deg`);
+  $("#totalStat").textContent = items.length;
+  $("#doneStat").textContent = completed;
+  $("#leftStat").textContent = items.length - completed;
+
+  updateMascot(items, completed, percent);
+
+  if (activeView === "history") {
+    $("#progressLabel").textContent = "ALL-TIME PROGRESS";
+    $("#progressTitle").textContent = "Task history";
+  } else if (activeView === "year") {
+    $("#progressLabel").textContent = "YEARLY PROGRESS";
+    $("#progressTitle").textContent = String(fromDateKey(selectedDate).getFullYear());
+  } else if (activeView === "month") {
+    $("#progressLabel").textContent = "MONTHLY PROGRESS";
+    $("#progressTitle").textContent = fromDateKey(selectedDate).toLocaleDateString("en-US", { month: "long" });
+  } else {
+    $("#progressLabel").textContent = "DAILY PROGRESS";
+    $("#progressTitle").textContent = "Today";
+  }
+}
+
+function updateMascot(items, completed, percent) {
+  const card = $("#mascotCard");
+  const title = $("#mascotTitle");
+  const message = $("#mascotMessage");
+  card.classList.remove("celebrating");
+  card.dataset.state = "idle";
+
+  if (!items.length) {
+    title.textContent = "Ready when you are!";
+    message.textContent = "Add a task and take the first step.";
+  } else if (percent === 100) {
+    title.textContent = "All done — amazing!";
+    message.textContent = "You completed every task. Take a bow!";
+    card.classList.add("celebrating");
+    card.dataset.state = "complete";
+  } else if (percent >= 50) {
+    title.textContent = "Great progress!";
+    message.textContent = `${completed} down — keep going, you’re almost there.`;
+    card.dataset.state = "progress";
+  } else {
+    title.textContent = "You’ve got this!";
+    message.textContent = `${items.length - completed} ${items.length - completed === 1 ? "task" : "tasks"} left — one step at a time.`;
+  }
+}
+
+function renderBarChart() {
+  const chart = $("#barChart");
+  const selected = fromDateKey(selectedDate);
+  const year = selected.getFullYear();
+  const month = activeView === "day" ? selected.getMonth() : selected.getMonth();
+  chart.innerHTML = "";
+
+  for (let index = 0; index < 12; index++) {
+    const monthTasks = tasks.filter((task) => {
+      const date = fromDateKey(task.date);
+      return date.getFullYear() === year && date.getMonth() === index;
+    });
+    const percent = calculatePercent(monthTasks);
+    const column = document.createElement("div");
+    column.className = `bar-column ${index === month ? "current" : ""}`;
+    column.title = `${percent}%`;
+    column.innerHTML = `<div class="bar-track"><div class="bar-fill" style="height:${Math.max(percent, monthTasks.length ? 5 : 0)}%"></div></div><span>${new Intl.DateTimeFormat("en-US", { month: "narrow" }).format(new Date(year, index, 1))}</span>`;
+    chart.appendChild(column);
+  }
+
+  const monthTasks = tasks.filter((task) => {
+    const date = fromDateKey(task.date);
+    return date.getFullYear() === year && date.getMonth() === month;
+  });
+  $("#monthName").textContent = new Intl.DateTimeFormat("en-US", { month: "long" }).format(selected);
+  $("#monthPercent").textContent = `${calculatePercent(monthTasks)}%`;
+}
+
+function renderYearCard() {
+  const year = fromDateKey(selectedDate).getFullYear();
+  const items = tasks.filter((task) => fromDateKey(task.date).getFullYear() === year);
+  const percent = calculatePercent(items);
+  const yearPercent = document.querySelector("#yearPercent");
+  yearPercent.textContent = `${percent}%`;
+  $("#yearCard p").textContent = `${year} GOAL`;
+  $("#yearMessage").textContent = percent >= 70
+    ? "Well done — keep shining!"
+    : percent > 0
+      ? "You’re building momentum."
+      : "Every small win counts.";
+}
+
+function renderHeading() {
+  const date = fromDateKey(selectedDate);
+  const todayKey = toDateKey(new Date());
+  if (activeView === "history") {
+    $("#eyebrow").textContent = "TASK HISTORY";
+    $("#pageTitle").textContent = "Previous months";
+    $("#listTitle").textContent = "All past tasks";
+  } else if (activeView === "year") {
+    $("#eyebrow").textContent = "YEARLY SUMMARY";
+    $("#pageTitle").textContent = String(date.getFullYear());
+    $("#listTitle").textContent = "Tasks this year";
+  } else if (activeView === "month") {
+    $("#eyebrow").textContent = "MONTHLY SUMMARY";
+    $("#pageTitle").textContent = date.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+    $("#listTitle").textContent = "Tasks this month";
+  } else {
+    $("#eyebrow").textContent = selectedDate === todayKey ? "TODAY" : date.toLocaleDateString("en-US", { weekday: "long" }).toUpperCase();
+    $("#pageTitle").textContent = selectedDate === todayKey ? "My day" : date.toLocaleDateString("en-US", { month: "long", day: "numeric" });
+    $("#listTitle").textContent = selectedDate === todayKey ? "Today’s tasks" : "Tasks for the day";
+  }
+}
+
+function render() {
+  renderHeading();
+  renderDateStrip();
+  renderTasks();
+  renderProgress();
+  renderBarChart();
+  renderYearCard();
+  renderDailyQuote();
+}
+
+function toggleTask(id) {
+  const task = tasks.find((item) => item.id === id)
+    || tasks.find((item) => item.seriesId && id.startsWith(`${item.seriesId}:`));
+  if (!task) return;
+  const occurrenceDate = id.includes(":") ? id.slice(id.indexOf(":") + 1) : task.date;
+  if (task.seriesId) {
+    const occurrence = tasks.find((item) => item.id === id);
+    if (occurrence) {
+      occurrence.completed = !occurrence.completed;
+    } else {
+      tasks.push({
+        ...task,
+        id: `${task.seriesId}:${occurrenceDate}`,
+        date: occurrenceDate,
+        completed: true,
+        seriesOccurrence: true
+      });
+    }
+  } else {
+    task.completed = !task.completed;
+  }
+  saveTasks();
+  render();
+  if (task.completed) {
+    celebrate();
+    const mascot = $("#mascotCard");
+    mascot.classList.add("just-celebrated");
+    window.setTimeout(() => mascot.classList.remove("just-celebrated"), 2200);
+  }
+}
+
+function deleteTask(id) {
+  const task = tasks.find((item) => item.id === id)
+    || tasks.find((item) => item.seriesId && id.startsWith(`${item.seriesId}:`));
+  if (!task) return;
+  if (task.seriesId) {
+    const confirmed = window.confirm("Delete this entire repeating series?");
+    if (!confirmed) return;
+    tasks = tasks.filter((item) => item.seriesId !== task.seriesId);
+  } else {
+    tasks = tasks.filter((item) => item.id !== id);
+  }
+  saveTasks();
+  render();
+}
+
+function addTask(title) {
+  const cleanTitle = title.trim();
+  if (!cleanTitle) return;
+  const description = $("#taskDescription").value.trim();
+  const repeat = $("#taskRepeat").value;
+  const seriesId = repeat === "none" ? null : createId();
+  const taskDate = repeat === "yearly"
+    ? `${fromDateKey(selectedDate).getFullYear()}-01-01`
+    : selectedDate;
+
+  tasks.push({
+    id: createId(),
+    seriesId,
+    title: cleanTitle,
+    description,
+    date: taskDate,
+    completed: false,
+    category: "Task",
+    repeat
+  });
+  saveTasks();
+  taskInput.value = "";
+  $("#taskDescription").value = "";
+  $("#taskRepeat").value = "none";
+  taskComposer.classList.remove("open");
+  render();
+}
+
+function celebrate() {
+  $("#toastMessage").textContent = "One step closer to your goal.";
+  $("#toast").classList.add("show");
+  const confetti = $("#confetti");
+  confetti.innerHTML = "";
+  for (let index = 0; index < 28; index++) {
+    const piece = document.createElement("span");
+    piece.className = "confetti-piece";
+    piece.style.left = `${Math.random() * 100}%`;
+    piece.style.top = `${-10 - Math.random() * 20}px`;
+    piece.style.background = ["#2f7d64", "#e09a55", "#837c9a", "#d8c65a"][index % 4];
+    piece.style.animationDelay = `${Math.random() * 0.35}s`;
+    confetti.appendChild(piece);
+  }
+  window.setTimeout(() => $("#toast").classList.remove("show"), 2600);
+  window.setTimeout(() => { confetti.innerHTML = ""; }, 1900);
+}
+
+function setActiveNav() {
+  document.querySelectorAll(".nav-item[data-view]").forEach((item) => {
+    item.classList.toggle("active", item.dataset.view === activeView);
+  });
+}
+
+$("#taskComposer").addEventListener("submit", (event) => {
+  event.preventDefault();
+  addTask(taskInput.value);
+});
+
+$("#addTaskButton").addEventListener("click", () => {
+  taskComposer.classList.toggle("open");
+  if (taskComposer.classList.contains("open")) taskInput.focus();
+});
+
+document.querySelectorAll(".nav-item[data-view]").forEach((button) => {
+  button.addEventListener("click", () => {
+    activeView = button.dataset.view;
+    setActiveNav();
+    render();
+  });
+});
+
+function moveSelectedDate(days) {
+  const date = fromDateKey(selectedDate);
+  date.setDate(date.getDate() + days);
+  selectedDate = toDateKey(date);
+  activeView = "day";
+  setActiveNav();
+  render();
+}
+
+$("#previousDate").addEventListener("click", () => moveSelectedDate(-1));
+$("#nextDate").addEventListener("click", () => moveSelectedDate(1));
+$("#scrollLeft").addEventListener("click", () => moveSelectedDate(-7));
+$("#scrollRight").addEventListener("click", () => moveSelectedDate(7));
+$("#todayButton").addEventListener("click", () => {
+  selectedDate = toDateKey(new Date());
+  activeView = "day";
+  setActiveNav();
+  render();
+});
+
+$("#phonePreviewButton").addEventListener("click", () => {
+  window.open("phone-preview.html", "_blank", "popup,width=430,height=880");
+});
+
+const installSheet = $("#installSheet");
+function openInstallSheet() { installSheet.classList.add("open"); }
+function closeInstallSheet() { installSheet.classList.remove("open"); }
+$("#iphoneInstallButton").addEventListener("click", openInstallSheet);
+$("#installBackdrop").addEventListener("click", closeInstallSheet);
+$("#installDone").addEventListener("click", closeInstallSheet);
+
+$("#themeButton").addEventListener("click", () => {
+  document.body.classList.toggle("dark");
+  localStorage.setItem(THEME_KEY, document.body.classList.contains("dark") ? "dark" : "light");
+});
+
+if (localStorage.getItem(THEME_KEY) === "dark") {
+  document.body.classList.add("dark");
+}
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
+
+let onboardingStep = 0;
+let selectedGoal = "Balanced";
+
+const onboardingScreens = [
+  {
+    step: "WELCOME TO DAYLINE",
+    title: "Turn small steps into steady progress.",
+    text: "Plan your day, keep a clear history, and finish with a little more momentum.",
+    button: "Let’s begin",
+    fields: ""
+  },
+  {
+    step: "MAKE IT YOURS",
+    title: "What should we call you?",
+    text: "Use a name that makes the app feel more personal.",
+    button: "Continue",
+    fields: '<input class="onboarding-input" id="onboardingName" maxlength="40" placeholder="Your name" autocomplete="name" />'
+  },
+  {
+    step: "CHOOSE YOUR RHYTHM",
+    title: "What kind of week are you building?",
+    text: "This helps shape the energy of your daily companion.",
+    button: "Continue",
+    fields: `
+      <div class="goal-options" role="radiogroup" aria-label="Planning goal">
+        <button class="goal-option selected" type="button" data-goal="Balanced"><span>◒</span>Balanced</button>
+        <button class="goal-option" type="button" data-goal="Focused"><span>◎</span>Focused</button>
+        <button class="goal-option" type="button" data-goal="Ambitious"><span>↗</span>Ambitious</button>
+      </div>`
+  },
+  {
+    step: "ADD YOUR FIRST TASKS",
+    title: "Start with one or more wins.",
+    text: "Write one task per line. You can add, edit, and remove tasks anytime.",
+    button: "Start planning",
+    fields: '<textarea class="initial-task-input" id="initialTasks" maxlength="600" placeholder="Plan tomorrow&#10;Take a 20-minute walk&#10;Read for 15 minutes"></textarea>'
+  }
+];
+
+function renderOnboarding() {
+  const screen = onboardingScreens[onboardingStep];
+  $("#onboardingStep").textContent = screen.step;
+  $("#onboardingTitle").textContent = screen.title;
+  $("#onboardingText").textContent = screen.text;
+  $("#onboardingNext").innerHTML = `${screen.button} <span>→</span>`;
+  $("#onboardingFields").innerHTML = screen.fields;
+
+  document.querySelectorAll(".onboarding-progress span").forEach((dot, index) => {
+    dot.classList.toggle("active", index === onboardingStep);
+  });
+
+  document.querySelectorAll(".goal-option").forEach((option) => {
+    option.addEventListener("click", () => {
+      selectedGoal = option.dataset.goal;
+      document.querySelectorAll(".goal-option").forEach((item) => item.classList.remove("selected"));
+      option.classList.add("selected");
+    });
+  });
+}
+
+function finishOnboarding() {
+  const nameInput = $("#onboardingName");
+  if (nameInput && nameInput.value.trim()) {
+    const name = nameInput.value.trim();
+    const profileName = document.querySelector(".profile strong");
+    if (profileName) profileName.textContent = `${name}’s workspace`;
+    localStorage.setItem("dayline-profile-name", name);
+  }
+  localStorage.setItem("dayline-planning-goal", selectedGoal);
+  const initialTaskInput = $("#initialTasks");
+  if (initialTaskInput) {
+    const initialTaskTitles = initialTaskInput.value
+      .split(/\n|;/)
+      .map((title) => title.trim())
+      .filter(Boolean)
+      .slice(0, 20);
+    if (initialTaskTitles.length) {
+      const today = toDateKey(new Date());
+      tasks = initialTaskTitles.map((title) => ({
+        id: createId(),
+        title,
+        description: "",
+        date: today,
+        completed: false,
+        category: "Task"
+      }));
+      saveTasks();
+    }
+  }
+  localStorage.setItem(ONBOARDING_KEY, "complete");
+  $("#onboarding").classList.add("hidden");
+  render();
+  window.setTimeout(() => { $("#onboarding").remove(); }, 220);
+}
+
+$("#onboardingNext").addEventListener("click", () => {
+  if (onboardingStep < onboardingScreens.length - 1) {
+    onboardingStep += 1;
+    renderOnboarding();
+  } else {
+    finishOnboarding();
+  }
+});
+
+$("#onboardingClose").addEventListener("click", finishOnboarding);
+
+const savedProfileName = localStorage.getItem("dayline-profile-name");
+if (savedProfileName) {
+  const profileName = document.querySelector(".profile strong");
+  if (profileName) profileName.textContent = `${savedProfileName}’s workspace`;
+}
+
+if (localStorage.getItem(ONBOARDING_KEY) === "complete") {
+  $("#onboarding").remove();
+} else {
+  renderOnboarding();
+}
+
+render();
