@@ -27,12 +27,16 @@ const POWER_PRINCIPLES = [
   { text: "End the day with evidence of progress, not only intention.", law: "Law 35 · Master the moment" }
 ];
 
-function renderDailyQuote() {
+const firstQuoteIndex = (() => {
   const today = new Date();
-  const index = Math.floor(
+  return Math.floor(
     (Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) - Date.UTC(today.getFullYear(), 0, 0)) / 86400000
   ) % POWER_PRINCIPLES.length;
-  const principle = POWER_PRINCIPLES[index];
+})();
+let quoteIndex = firstQuoteIndex;
+
+function renderDailyQuote() {
+  const principle = POWER_PRINCIPLES[quoteIndex];
   $("#dailyQuote").textContent = principle.text;
   $("#dailyQuoteSource").textContent = `Daily principle · ${principle.law}`;
 }
@@ -273,6 +277,8 @@ function renderTasks() {
       : items.slice().sort((a, b) => a.date.localeCompare(b.date));
 
   taskList.innerHTML = visibleItems.map((task) => {
+    const sourceId = task.seriesId || task.id;
+    const repeatValue = task.repeat || "none";
     const dateLabel = activeView === "day"
       ? (task.category || "Task")
       : fromDateKey(task.date).toLocaleDateString("en-US", {
@@ -286,7 +292,16 @@ function renderTasks() {
         <div>
           <span class="task-name">${escapeHtml(task.title)}</span>
           ${task.description ? `<span class="task-description">${escapeHtml(task.description)}</span>` : ""}
-          ${task.repeat && task.repeat !== "none" ? `<span class="task-repeat"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.5 9A7 7 0 0 1 18 6l2 2M17.5 15A7 7 0 0 1 6 18l-2-2"/></svg>${repeatLabel(task.repeat)}</span>` : ""}
+          <label class="task-repeat-control" title="Change repeat schedule">
+            <svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.5 9A7 7 0 0 1 18 6l2 2M17.5 15A7 7 0 0 1 6 18l-2-2"/></svg>
+            <select data-source-id="${escapeHtml(sourceId)}" aria-label="Repeat schedule">
+              <option value="none" ${repeatValue === "none" ? "selected" : ""}>Does not repeat</option>
+              <option value="daily" ${repeatValue === "daily" ? "selected" : ""}>Repeats every day</option>
+              <option value="weekly" ${repeatValue === "weekly" ? "selected" : ""}>Repeats every week</option>
+              <option value="monthly" ${repeatValue === "monthly" ? "selected" : ""}>Repeats every month</option>
+              <option value="yearly" ${repeatValue === "yearly" ? "selected" : ""}>Repeats every day this year</option>
+            </select>
+          </label>
           <span class="task-meta">${dateLabel}</span>
         </div>
         <button class="delete-button" aria-label="Delete task">×</button>
@@ -297,7 +312,39 @@ function renderTasks() {
     const id = item.dataset.id;
     item.querySelector(".check-button").addEventListener("click", () => toggleTask(id));
     item.querySelector(".delete-button").addEventListener("click", () => deleteTask(id));
+    item.querySelector(".task-repeat-control select").addEventListener("change", (event) => {
+      setTaskRepeat(event.target.dataset.sourceId, event.target.value);
+    });
   });
+}
+
+function setTaskRepeat(sourceId, repeat) {
+  let baseTask = tasks.find((task) => task.id === sourceId);
+  if (!baseTask) {
+    baseTask = tasks.find((task) => task.seriesId === sourceId);
+  }
+  if (!baseTask) return;
+
+  if (repeat === "none") {
+    baseTask.repeat = "none";
+    baseTask.seriesId = null;
+  } else {
+    baseTask.repeat = repeat;
+    baseTask.seriesId = baseTask.seriesId || createId();
+  }
+
+  if (repeat === "yearly") {
+    baseTask.date = `${fromDateKey(baseTask.date).getFullYear()}-01-01`;
+  }
+
+  tasks.forEach((task) => {
+    if (task.seriesOccurrence && task.seriesId === baseTask.seriesId) {
+      task.repeat = repeat;
+    }
+  });
+
+  saveTasks();
+  render();
 }
 
 function renderProgress() {
@@ -832,3 +879,13 @@ if (localStorage.getItem(ONBOARDING_KEY) === "complete") {
 }
 
 render();
+
+window.setInterval(() => {
+  quoteIndex = (quoteIndex + 1) % POWER_PRINCIPLES.length;
+  const quoteCard = document.querySelector(".quote-card");
+  if (quoteCard) quoteCard.classList.add("changing");
+  window.setTimeout(() => {
+    renderDailyQuote();
+    if (quoteCard) quoteCard.classList.remove("changing");
+  }, 180);
+}, 12000);

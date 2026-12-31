@@ -587,6 +587,13 @@ button { cursor: pointer; }
 .quote-mark { font: 800 40px Georgia, serif; line-height: .8; }
 .quote-card p { margin: 0 0 6px; font: 700 12px "Manrope", sans-serif; line-height: 1.35; }
 .quote-card span { font-size: 8px; text-transform: uppercase; letter-spacing: .7px; color: #756833; }
+.quote-card {
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+.quote-card.changing {
+  opacity: 0.35;
+  transform: translateY(3px);
+}
 
 .task-list { display: grid; gap: 8px; }
 .task-item {
@@ -638,6 +645,36 @@ button { cursor: pointer; }
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+.task-repeat-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  margin-top: 5px;
+  border-radius: 8px;
+  background: #edf1ea;
+  color: #64796d;
+  padding: 2px 5px;
+}
+.task-repeat-control svg {
+  width: 11px;
+  height: 11px;
+  flex: 0 0 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.task-repeat-control select {
+  max-width: 155px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #64796d;
+  font-size: 8px;
+  font-weight: 800;
 }
 .task-meta { display: block; color: #a1a69f; font-size: 9px; margin-top: 3px; }
 .delete-button { width: 34px; height: 34px; border: 0; background: #f3f2ec; color: #969b94; border-radius: 50%; opacity: 1; }
