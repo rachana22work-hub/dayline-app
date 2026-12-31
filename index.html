@@ -120,6 +120,19 @@
           <span id="taskCount">0 tasks</span>
         </div>
 
+        <div class="task-toolbar">
+          <label class="task-search">
+            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg>
+            <input id="taskSearch" type="search" placeholder="Search tasks" />
+          </label>
+          <select id="taskFilter" aria-label="Filter tasks">
+            <option value="all">All tasks</option>
+            <option value="open">Open</option>
+            <option value="completed">Completed</option>
+            <option value="high">High priority</option>
+          </select>
+        </div>
+
         <section class="companion-card" id="mascotCard" aria-live="polite">
           <div class="companion-art" aria-hidden="true">
             <svg viewBox="0 0 180 150">
@@ -177,6 +190,24 @@
                 <option value="yearly">Every day this year</option>
               </select>
             </label>
+            <div class="task-options-row">
+              <label for="taskCategory">Category
+                <select id="taskCategory">
+                  <option value="Personal">Personal</option>
+                  <option value="Work">Work</option>
+                  <option value="Learning">Learning</option>
+                  <option value="Health">Health</option>
+                  <option value="Planning">Planning</option>
+                </select>
+              </label>
+              <label for="taskPriority">Priority
+                <select id="taskPriority">
+                  <option value="normal">Normal</option>
+                  <option value="high">High</option>
+                  <option value="low">Low</option>
+                </select>
+              </label>
+            </div>
           </div>
           <button type="submit" aria-label="Add task">Add</button>
         </form>
@@ -229,6 +260,13 @@
           </div>
           <span id="yearMessage">Every small win counts.</span>
         </section>
+        <section class="streak-card" id="streakCard">
+          <div>
+            <span>CURRENT STREAK</span>
+            <strong id="streakCount">0 days</strong>
+          </div>
+          <span id="streakMessage">Complete a task today to begin.</span>
+        </section>
 
       </aside>
     </section>
@@ -237,6 +275,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite">
     <span class="toast-icon">✓</span>
     <div><strong>Nice work!</strong><span id="toastMessage">One step closer.</span></div>
+    <button id="toastUndo" type="button" hidden>Undo</button>
   </div>
   <div class="confetti" id="confetti"></div>
 
@@ -282,8 +321,33 @@
       </label>
 
       <button class="notification-test" id="notificationTest" type="button">Send test notification</button>
+      <div class="profile-data-actions">
+        <button id="exportDataButton" type="button">Export backup</button>
+        <button id="importDataButton" type="button">Restore backup</button>
+        <input id="importDataInput" type="file" accept=".json,application/json" hidden />
+      </div>
       <button class="profile-save" id="profileSave">Save changes</button>
     </div>
+  </section>
+
+  <section class="edit-sheet" id="editSheet" aria-label="Edit task">
+    <button class="edit-backdrop" id="editBackdrop" aria-label="Close task editor"></button>
+    <form class="edit-dialog" id="editForm">
+      <div class="profile-dialog-head">
+        <div>
+          <span>EDIT TASK</span>
+          <h2>Task details</h2>
+        </div>
+        <button type="button" id="editClose" aria-label="Close task editor">×</button>
+      </div>
+      <label class="profile-field" for="editTitle"><span>Task name</span><input id="editTitle" maxlength="120" /></label>
+      <label class="profile-field" for="editDescription"><span>Description</span><textarea id="editDescription" maxlength="300" rows="3"></textarea></label>
+      <div class="edit-options">
+        <label for="editCategory"><span>Category</span><select id="editCategory"><option>Personal</option><option>Work</option><option>Learning</option><option>Health</option><option>Planning</option></select></label>
+        <label for="editPriority"><span>Priority</span><select id="editPriority"><option value="normal">Normal</option><option value="high">High</option><option value="low">Low</option></select></label>
+      </div>
+      <button class="profile-save" type="submit">Save task</button>
+    </form>
   </section>
 
   <section class="new-year-sheet" id="newYearSheet" aria-label="Happy New Year">

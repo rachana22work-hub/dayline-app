@@ -11,6 +11,9 @@ const taskInput = $("#taskInput");
 let selectedDate = toDateKey(new Date());
 let activeView = "day";
 let tasks = loadTasks();
+let taskSearchQuery = "";
+let taskFilter = "all";
+let undoSnapshot = null;
 
 const POWER_PRINCIPLES = [
   { text: "Win attention by doing the work before asking to be seen.", law: "Law 6 · Cultivate attention" },
@@ -89,6 +92,34 @@ function createId() {
 function saveTasks() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
   localStorage.setItem(STORAGE_BACKUP_KEY, JSON.stringify(tasks));
+  saveTasksToIndexedDb();
+}
+
+function openDaylineDb() {
+  return new Promise((resolve, reject) => {
+    if (!("indexedDB" in window)) {
+      resolve(null);
+      return;
+    }
+    const request = indexedDB.open("dayline-local", 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains("workspace")) {
+        db.createObjectStore("workspace");
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function saveTasksToIndexedDb() {
+  try {
+    const db = await openDaylineDb();
+    if (!db) return;
+    const transaction = db.transaction("workspace", "readwrite");
+    transaction.objectStore("workspace").put(tasks, "tasks");
+  } catch (_) {}
 }
 
 function escapeHtml(value) {
@@ -262,7 +293,18 @@ function renderDateStrip() {
 
 function renderTasks() {
   const selected = fromDateKey(selectedDate);
-  const items = getPeriodTasks();
+  let items = getPeriodTasks();
+  const search = taskSearchQuery.trim().toLowerCase();
+  if (search) {
+    items = items.filter((task) =>
+      task.title.toLowerCase().includes(search)
+      || (task.description || "").toLowerCase().includes(search)
+      || (task.category || "").toLowerCase().includes(search)
+    );
+  }
+  if (taskFilter === "open") items = items.filter((task) => !task.completed);
+  if (taskFilter === "completed") items = items.filter((task) => task.completed);
+  if (taskFilter === "high") items = items.filter((task) => task.priority === "high");
   $("#taskCount").textContent = `${items.length} ${items.length === 1 ? "task" : "tasks"}`;
 
   if (!items.length) {
@@ -287,7 +329,7 @@ function renderTasks() {
           year: activeView === "history" ? "numeric" : undefined
         });
     return `
-      <article class="task-item ${task.completed ? "completed" : ""}" data-id="${task.id}">
+      <article class="task-item ${task.completed ? "completed" : ""} priority-${escapeHtml(task.priority || "normal")}" data-id="${task.id}">
         <button class="check-button" aria-label="${task.completed ? "Mark incomplete" : "Mark complete"}">${task.completed ? "✓" : ""}</button>
         <div>
           <span class="task-name">${escapeHtml(task.title)}</span>
@@ -304,7 +346,10 @@ function renderTasks() {
           </label>
           <span class="task-meta">${dateLabel}</span>
         </div>
-        <button class="delete-button" aria-label="Delete task">×</button>
+        <div class="task-actions">
+          <button class="edit-button" aria-label="Edit task">✎</button>
+          <button class="delete-button" aria-label="Delete task">×</button>
+        </div>
       </article>`;
   }).join("");
 
@@ -312,6 +357,7 @@ function renderTasks() {
     const id = item.dataset.id;
     item.querySelector(".check-button").addEventListener("click", () => toggleTask(id));
     item.querySelector(".delete-button").addEventListener("click", () => deleteTask(id));
+    item.querySelector(".edit-button").addEventListener("click", () => openTaskEditor(id));
     item.querySelector(".task-repeat-control select").addEventListener("change", (event) => {
       setTaskRepeat(event.target.dataset.sourceId, event.target.value);
     });
@@ -409,10 +455,10 @@ function renderBarChart() {
   chart.innerHTML = "";
 
   for (let index = 0; index < 12; index++) {
-    const monthTasks = tasks.filter((task) => {
-      const date = fromDateKey(task.date);
-      return date.getFullYear() === year && date.getMonth() === index;
-    });
+    const monthTasks = getExpandedTasksBetween(
+      new Date(year, index, 1),
+      new Date(year, index + 1, 0)
+    );
     const percent = calculatePercent(monthTasks);
     const column = document.createElement("div");
     column.className = `bar-column ${index === month ? "current" : ""}`;
@@ -421,17 +467,17 @@ function renderBarChart() {
     chart.appendChild(column);
   }
 
-  const monthTasks = tasks.filter((task) => {
-    const date = fromDateKey(task.date);
-    return date.getFullYear() === year && date.getMonth() === month;
-  });
+  const monthTasks = getExpandedTasksBetween(
+    new Date(year, month, 1),
+    new Date(year, month + 1, 0)
+  );
   $("#monthName").textContent = new Intl.DateTimeFormat("en-US", { month: "long" }).format(selected);
   $("#monthPercent").textContent = `${calculatePercent(monthTasks)}%`;
 }
 
 function renderYearCard() {
   const year = fromDateKey(selectedDate).getFullYear();
-  const items = tasks.filter((task) => fromDateKey(task.date).getFullYear() === year);
+  const items = getExpandedTasksBetween(new Date(year, 0, 1), new Date(year, 11, 31));
   const percent = calculatePercent(items);
   const yearPercent = document.querySelector("#yearPercent");
   yearPercent.textContent = `${percent}%`;
@@ -441,6 +487,25 @@ function renderYearCard() {
     : percent > 0
       ? "You’re building momentum."
       : "Every small win counts.";
+}
+
+function renderStreak() {
+  let streak = 0;
+  const cursor = new Date();
+  const todayItems = getTasksForDate(toDateKey(cursor));
+  if (!todayItems.length || !todayItems.some((task) => task.completed)) {
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  while (true) {
+    const items = getTasksForDate(toDateKey(cursor));
+    if (!items.length || !items.some((task) => task.completed)) break;
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  $("#streakCount").textContent = `${streak} ${streak === 1 ? "day" : "days"}`;
+  $("#streakMessage").textContent = streak
+    ? "Consistency is becoming your advantage."
+    : "Complete a task today to begin.";
 }
 
 function renderHeading() {
@@ -472,6 +537,7 @@ function render() {
   renderProgress();
   renderBarChart();
   renderYearCard();
+  renderStreak();
   renderDailyQuote();
 }
 
@@ -510,6 +576,7 @@ function deleteTask(id) {
   const task = tasks.find((item) => item.id === id)
     || tasks.find((item) => item.seriesId && id.startsWith(`${item.seriesId}:`));
   if (!task) return;
+  undoSnapshot = tasks.map((item) => ({ ...item }));
   if (task.seriesId) {
     const confirmed = window.confirm("Delete this entire repeating series?");
     if (!confirmed) return;
@@ -519,12 +586,75 @@ function deleteTask(id) {
   }
   saveTasks();
   render();
+  showUndoToast("Task deleted");
 }
+
+function showUndoToast(message) {
+  $("#toastMessage").textContent = message;
+  $("#toast").classList.add("show");
+  const undo = $("#toastUndo");
+  undo.hidden = false;
+  window.setTimeout(() => {
+    $("#toast").classList.remove("show");
+    undo.hidden = true;
+  }, 5000);
+}
+
+$("#toastUndo").addEventListener("click", () => {
+  if (!undoSnapshot) return;
+  tasks = undoSnapshot.map((item) => ({ ...item }));
+  undoSnapshot = null;
+  saveTasks();
+  render();
+  $("#toast").classList.remove("show");
+  $("#toastUndo").hidden = true;
+});
+
+let editingTaskId = null;
+
+function openTaskEditor(id) {
+  const task = tasks.find((item) => item.id === id)
+    || tasks.find((item) => item.seriesId && id.startsWith(`${item.seriesId}:`));
+  if (!task) return;
+  editingTaskId = task.id;
+  $("#editTitle").value = task.title || "";
+  $("#editDescription").value = task.description || "";
+  $("#editCategory").value = task.category || "Personal";
+  $("#editPriority").value = task.priority || "normal";
+  $("#editSheet").classList.add("open");
+  window.setTimeout(() => $("#editTitle").focus(), 220);
+}
+
+function closeTaskEditor() {
+  $("#editSheet").classList.remove("open");
+  editingTaskId = null;
+}
+
+$("#editBackdrop").addEventListener("click", closeTaskEditor);
+$("#editClose").addEventListener("click", closeTaskEditor);
+$("#editForm").addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!editingTaskId) return;
+  const title = $("#editTitle").value.trim();
+  if (!title) return;
+  const task = tasks.find((item) => item.id === editingTaskId);
+  if (!task) return;
+  task.title = title;
+  task.description = $("#editDescription").value.trim();
+  task.category = $("#editCategory").value;
+  task.priority = $("#editPriority").value;
+  saveTasks();
+  closeTaskEditor();
+  render();
+  showUndoToast("Task updated");
+});
 
 function addTask(title) {
   const cleanTitle = title.trim();
   if (!cleanTitle) return;
   const description = $("#taskDescription").value.trim();
+  const category = $("#taskCategory").value;
+  const priority = $("#taskPriority").value;
   const repeat = $("#taskRepeat").value;
   const seriesId = repeat === "none" ? null : createId();
   const taskDate = repeat === "yearly"
@@ -538,7 +668,8 @@ function addTask(title) {
     description,
     date: taskDate,
     completed: false,
-    category: "Task",
+    category,
+    priority,
     repeat
   });
   saveTasks();
@@ -576,6 +707,15 @@ function setActiveNav() {
 $("#taskComposer").addEventListener("submit", (event) => {
   event.preventDefault();
   addTask(taskInput.value);
+});
+
+$("#taskSearch").addEventListener("input", (event) => {
+  taskSearchQuery = event.target.value;
+  renderTasks();
+});
+$("#taskFilter").addEventListener("change", (event) => {
+  taskFilter = event.target.value;
+  renderTasks();
 });
 
 $("#addTaskButton").addEventListener("click", () => {
@@ -621,6 +761,49 @@ function closeInstallSheet() { installSheet.classList.remove("open"); }
 $("#iphoneInstallButton").addEventListener("click", openInstallSheet);
 $("#installBackdrop").addEventListener("click", closeInstallSheet);
 $("#installDone").addEventListener("click", closeInstallSheet);
+
+$("#exportDataButton").addEventListener("click", () => {
+  const backup = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    tasks,
+    profile: {
+      name: localStorage.getItem("dayline-profile-name") || "",
+      goal: localStorage.getItem("dayline-planning-goal") || "Balanced"
+    }
+  };
+  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `dayline-backup-${toDateKey(new Date())}.json`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  showUndoToast("Backup exported");
+});
+
+$("#importDataButton").addEventListener("click", () => $("#importDataInput").click());
+$("#importDataInput").addEventListener("change", async (event) => {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+  try {
+    const backup = JSON.parse(await file.text());
+    if (!Array.isArray(backup.tasks)) throw new Error("Invalid backup");
+    undoSnapshot = tasks.map((item) => ({ ...item }));
+    tasks = backup.tasks;
+    if (backup.profile && backup.profile.name) {
+      setProfileName(backup.profile.name);
+    }
+    saveTasks();
+    render();
+    showUndoToast("Backup restored");
+  } catch (_) {
+    showUndoToast("Could not restore backup");
+  }
+  event.target.value = "";
+});
 
 $("#themeButton").addEventListener("click", () => {
   document.body.classList.toggle("dark");
@@ -854,10 +1037,7 @@ function playNewYearCelebration() {
 }
 
 function getYearSummary(year) {
-  const yearTasks = tasks.filter((task) => {
-    const date = fromDateKey(task.date);
-    return date.getFullYear() === year;
-  });
+  const yearTasks = getExpandedTasksBetween(new Date(year, 0, 1), new Date(year, 11, 31));
   const completed = yearTasks.filter((task) => task.completed).length;
   return {
     total: yearTasks.length,
@@ -1054,6 +1234,26 @@ if (localStorage.getItem(ONBOARDING_KEY) === "complete") {
 }
 
 render();
+
+async function restoreTasksFromIndexedDb() {
+  try {
+    const db = await openDaylineDb();
+    if (!db) return;
+    const transaction = db.transaction("workspace", "readonly");
+    const request = transaction.objectStore("workspace").get("tasks");
+    request.onsuccess = () => {
+      const stored = request.result;
+      if (!localStorage.getItem(STORAGE_KEY) && Array.isArray(stored)) {
+        tasks = stored;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+        localStorage.setItem(STORAGE_BACKUP_KEY, JSON.stringify(stored));
+        render();
+      }
+    };
+  } catch (_) {}
+}
+
+restoreTasksFromIndexedDb();
 
 window.setInterval(() => {
   quoteIndex = (quoteIndex + 1) % POWER_PRINCIPLES.length;

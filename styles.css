@@ -500,6 +500,37 @@ button { cursor: pointer; }
 .task-composer input { font-weight: 700; }
 .task-composer textarea { border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; min-height: 42px; }
 .task-composer button { border: 0; border-radius: 11px; background: var(--lime); color: var(--ink); font-weight: 800; }
+.task-options-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding: 6px 8px 2px;
+}
+.task-options-row label,
+.edit-options label { display: grid; gap: 3px; color: var(--muted); font-size: 9px; font-weight: 800; }
+.task-options-row select,
+.edit-options select { height: 34px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); padding: 0 8px; font-size: 10px; }
+.task-toolbar {
+  display: grid;
+  grid-template-columns: 1fr 126px;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.task-search {
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  align-items: center;
+  padding: 0 8px;
+  background: #fff;
+}
+.task-search svg { width: 16px; height: 16px; fill: none; stroke: #92998f; stroke-width: 1.8; }
+.task-search input { height: 36px; border: 0; outline: 0; color: var(--ink); background: transparent; font-size: 11px; }
+.task-toolbar > select { border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); padding: 0 8px; font-size: 10px; }
 .repeat-label {
   min-height: 38px;
   border-top: 1px solid var(--line);
@@ -599,7 +630,7 @@ button { cursor: pointer; }
 .task-item {
   min-height: 66px;
   display: grid;
-  grid-template-columns: 30px 1fr 38px;
+  grid-template-columns: 30px 1fr 72px;
   align-items: center;
   gap: 9px;
   border: 1px solid var(--line);
@@ -677,6 +708,10 @@ button { cursor: pointer; }
   font-weight: 800;
 }
 .task-meta { display: block; color: #a1a69f; font-size: 9px; margin-top: 3px; }
+.task-actions { display: flex; gap: 3px; align-items: center; }
+.edit-button { width: 34px; height: 34px; border: 0; border-radius: 50%; background: #f3f2ec; color: #969b94; }
+.task-item.priority-high { border-left: 4px solid var(--coral); }
+.task-item.priority-low { border-left: 4px solid #aeb8ad; }
 .delete-button { width: 34px; height: 34px; border: 0; background: #f3f2ec; color: #969b94; border-radius: 50%; opacity: 1; }
 .empty-state { min-height: 170px; display: grid; place-content: center; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: 16px; }
 .empty-state strong { color: var(--ink); margin-bottom: 5px; }
@@ -723,6 +758,20 @@ button { cursor: pointer; }
 .year-card p { margin: 0 0 3px; color: #9ca69f; font-size: 8px; letter-spacing: 1.2px; }
 .year-card strong { font: 800 21px "Manrope", sans-serif; }
 .year-card > span { max-width: 105px; color: #d3dad5; font-size: 9px; text-align: right; line-height: 1.4; }
+.streak-card {
+  min-height: 74px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.streak-card div span { display: block; color: var(--muted); font-size: 8px; letter-spacing: 1px; }
+.streak-card div strong { display: block; margin-top: 3px; font: 800 16px "Manrope", sans-serif; }
+.streak-card > span { max-width: 120px; color: var(--muted); font-size: 9px; text-align: right; line-height: 1.4; }
 
 .toast { position: fixed; right: 28px; bottom: 28px; z-index: 5; display: flex; align-items: center; gap: 9px; border-radius: 16px; background: var(--ink); color: white; padding: 11px 14px 11px 10px; box-shadow: 0 15px 35px rgba(24,33,29,.2); opacity: 0; transform: translateY(100px); transition: 240ms ease; }
 .toast.show { opacity: 1; transform: translateY(0); }
@@ -730,6 +779,16 @@ button { cursor: pointer; }
 .toast strong, .toast div > span { display: block; }
 .toast strong { font-size: 11px; }
 .toast div > span { color: #b4beb7; font-size: 9px; }
+.toast #toastUndo {
+  margin-left: auto;
+  border: 0;
+  border-radius: 10px;
+  background: var(--lime);
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 800;
+  padding: 8px 10px;
+}
 .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 25; overflow: hidden; }
 .confetti-piece { position: absolute; width: 7px; height: 12px; border-radius: 2px; animation: confettiFall 1.5s ease-out forwards; }
 
@@ -867,6 +926,35 @@ button { cursor: pointer; }
 .notification-field input:checked { background: var(--coral); }
 .notification-field input:checked::after { transform: translateX(18px); }
 .profile-save { width: 100%; height: 48px; border: 0; border-radius: 15px; background: var(--ink); color: white; font-weight: 800; }
+.profile-data-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.profile-data-actions button { height: 42px; border: 1px solid var(--line); border-radius: 14px; background: #f8f7f1; color: var(--ink); font-size: 10px; font-weight: 800; }
+.edit-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 130;
+  display: grid;
+  place-items: end center;
+  visibility: hidden;
+  pointer-events: none;
+}
+.edit-sheet.open { visibility: visible; pointer-events: auto; }
+.edit-backdrop { position: absolute; inset: 0; border: 0; background: rgba(24,33,29,.38); backdrop-filter: blur(7px); }
+.edit-dialog {
+  position: relative;
+  width: min(420px, calc(100% - 20px));
+  margin-bottom: 10px;
+  border-radius: 28px;
+  background: var(--card);
+  padding: 18px;
+  transform: translateY(110%);
+  transition: transform 220ms ease;
+  box-shadow: 0 24px 70px rgba(24,33,29,.26);
+}
+.edit-sheet.open .edit-dialog { transform: translateY(0); }
+.edit-dialog textarea,
+.profile-field textarea { width: 100%; border: 1px solid var(--line); border-radius: 14px; background: #f8f7f1; color: var(--ink); padding: 10px 13px; resize: none; outline: 0; }
+.edit-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+.edit-options select { width: 100%; }
 .notification-test {
   width: 100%;
   height: 42px;
