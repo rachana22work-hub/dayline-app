@@ -755,6 +755,29 @@ $("#phonePreviewButton").addEventListener("click", () => {
   window.open("phone-preview.html", "_blank", "popup,width=430,height=880");
 });
 
+$("#iphoneShareButton").addEventListener("click", async () => {
+  const shareData = {
+    title: "Dayline",
+    text: "Open my Dayline task app",
+    url: "https://rachana22work-hub.github.io/dayline-app/"
+  };
+  try {
+    if (navigator.share) {
+      await navigator.share(shareData);
+      showUndoToast("Dayline shared");
+    } else if (navigator.clipboard) {
+      await navigator.clipboard.writeText(shareData.url);
+      showUndoToast("App link copied");
+    } else {
+      window.prompt("Copy this Dayline link:", shareData.url);
+    }
+  } catch (error) {
+    if (error && error.name !== "AbortError") {
+      showUndoToast("Could not share app");
+    }
+  }
+});
+
 $("#exportDataButton").addEventListener("click", () => {
   const backup = {
     version: 1,
