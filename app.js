@@ -331,23 +331,25 @@ function updateMascot(items, completed, percent) {
   const card = $("#mascotCard");
   const title = $("#mascotTitle");
   const message = $("#mascotMessage");
+  const profileName = localStorage.getItem("dayline-profile-name");
   card.classList.remove("celebrating");
   card.dataset.state = "idle";
+  const greeting = profileName ? `Hi ${profileName}!` : null;
 
   if (!items.length) {
-    title.textContent = "Ready when you are!";
+    title.textContent = greeting || "Ready when you are!";
     message.textContent = "Add a task and take the first step.";
   } else if (percent === 100) {
-    title.textContent = "All done — amazing!";
+    title.textContent = greeting || "All done — amazing!";
     message.textContent = "You completed every task. Take a bow!";
     card.classList.add("celebrating");
     card.dataset.state = "complete";
   } else if (percent >= 50) {
-    title.textContent = "Great progress!";
+    title.textContent = greeting || "Great progress!";
     message.textContent = `${completed} down — keep going, you’re almost there.`;
     card.dataset.state = "progress";
   } else {
-    title.textContent = "You’ve got this!";
+    title.textContent = greeting || "You’ve got this!";
     message.textContent = `${items.length - completed} ${items.length - completed === 1 ? "task" : "tasks"} left — one step at a time.`;
   }
 }
