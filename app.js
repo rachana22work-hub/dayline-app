@@ -660,7 +660,14 @@ function closeProfile() {
 }
 
 function updateNotificationStatus() {
-  if (!("Notification" in window)) {
+  const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const installed = window.matchMedia("(display-mode: standalone)").matches
+    || window.navigator.standalone === true;
+
+  if (ios && !installed) {
+    notificationStatus.textContent = "Add Dayline to Home Screen before enabling";
+    notificationToggle.disabled = false;
+  } else if (!("Notification" in window)) {
     notificationStatus.textContent = "Notifications are not supported by this browser";
     notificationToggle.disabled = true;
   } else if (Notification.permission === "denied") {
@@ -702,10 +709,60 @@ async function showPendingTaskNotification() {
   localStorage.setItem("dayline-last-reminder-date", today);
 }
 
+async function sendTestNotification() {
+  if (!("Notification" in window)) {
+    notificationStatus.textContent = "Notifications are not supported by this browser";
+    return;
+  }
+
+  const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const installed = window.matchMedia("(display-mode: standalone)").matches
+    || window.navigator.standalone === true;
+  if (ios && !installed) {
+    notificationStatus.textContent = "Install Dayline before testing notifications";
+    openInstallSheet();
+    return;
+  }
+
+  const permission = Notification.permission === "granted"
+    ? "granted"
+    : await Notification.requestPermission();
+  if (permission !== "granted") {
+    notificationToggle.checked = false;
+    localStorage.setItem("dayline-daily-reminders", "disabled");
+    updateNotificationStatus();
+    return;
+  }
+
+  localStorage.setItem("dayline-daily-reminders", "enabled");
+  notificationToggle.checked = true;
+  updateNotificationStatus();
+  const name = localStorage.getItem("dayline-profile-name");
+  const title = name ? `Hi ${name}!` : "Dayline reminder";
+
+  if ("serviceWorker" in navigator) {
+    const registration = await navigator.serviceWorker.ready;
+    await registration.showNotification(title, {
+      body: "Test reminder — Dayline notifications are working.",
+      icon: "./icon.svg",
+      badge: "./icon.svg",
+      tag: "dayline-test",
+      data: { url: "./" }
+    });
+  } else {
+    new Notification(title, {
+      body: "Test reminder — Dayline notifications are working.",
+      icon: "./icon.svg",
+      tag: "dayline-test"
+    });
+  }
+}
+
 $("#profileButton").addEventListener("click", openProfile);
 $("#mobileProfileButton").addEventListener("click", openProfile);
 $("#profileClose").addEventListener("click", closeProfile);
 $("#profileBackdrop").addEventListener("click", closeProfile);
+$("#notificationTest").addEventListener("click", sendTestNotification);
 $("#profileSave").addEventListener("click", async () => {
   const saved = setProfileName(profileNameInput.value);
   if (!saved) {
@@ -739,6 +796,15 @@ $("#profileSave").addEventListener("click", async () => {
 
 notificationToggle.addEventListener("change", async () => {
   if (notificationToggle.checked) {
+    const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const installed = window.matchMedia("(display-mode: standalone)").matches
+      || window.navigator.standalone === true;
+    if (ios && !installed) {
+      notificationToggle.checked = false;
+      updateNotificationStatus();
+      openInstallSheet();
+      return;
+    }
     if (!("Notification" in window)) {
       notificationToggle.checked = false;
       updateNotificationStatus();
