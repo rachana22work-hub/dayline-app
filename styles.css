@@ -687,7 +687,7 @@ button { cursor: pointer; }
 .year-card strong { font: 800 21px "Manrope", sans-serif; }
 .year-card > span { max-width: 105px; color: #d3dad5; font-size: 9px; text-align: right; line-height: 1.4; }
 
-.toast { position: fixed; right: 28px; bottom: 28px; z-index: 30; display: flex; align-items: center; gap: 9px; border-radius: 16px; background: var(--ink); color: white; padding: 11px 14px 11px 10px; box-shadow: 0 15px 35px rgba(24,33,29,.2); opacity: 0; transform: translateY(100px); transition: 240ms ease; }
+.toast { position: fixed; right: 28px; bottom: 28px; z-index: 5; display: flex; align-items: center; gap: 9px; border-radius: 16px; background: var(--ink); color: white; padding: 11px 14px 11px 10px; box-shadow: 0 15px 35px rgba(24,33,29,.2); opacity: 0; transform: translateY(100px); transition: 240ms ease; }
 .toast.show { opacity: 1; transform: translateY(0); }
 .toast-icon { width: 32px; height: 32px; border-radius: 10px; background: var(--lime); color: var(--ink); display: grid; place-items: center; }
 .toast strong, .toast div > span { display: block; }
