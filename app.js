@@ -755,13 +755,6 @@ $("#phonePreviewButton").addEventListener("click", () => {
   window.open("phone-preview.html", "_blank", "popup,width=430,height=880");
 });
 
-const installSheet = $("#installSheet");
-function openInstallSheet() { installSheet.classList.add("open"); }
-function closeInstallSheet() { installSheet.classList.remove("open"); }
-$("#iphoneInstallButton").addEventListener("click", openInstallSheet);
-$("#installBackdrop").addEventListener("click", closeInstallSheet);
-$("#installDone").addEventListener("click", closeInstallSheet);
-
 $("#exportDataButton").addEventListener("click", () => {
   const backup = {
     version: 1,
@@ -903,7 +896,6 @@ async function sendTestNotification() {
     || window.navigator.standalone === true;
   if (ios && !installed) {
     notificationStatus.textContent = "Install Dayline before testing notifications";
-    openInstallSheet();
     return;
   }
 
@@ -985,7 +977,6 @@ notificationToggle.addEventListener("change", async () => {
     if (ios && !installed) {
       notificationToggle.checked = false;
       updateNotificationStatus();
-      openInstallSheet();
       return;
     }
     if (!("Notification" in window)) {

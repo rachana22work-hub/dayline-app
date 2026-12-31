@@ -97,9 +97,6 @@
         <button class="phone-preview-button" id="phonePreviewButton" type="button" aria-label="Open iPhone preview">
           <svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M10 5h4M11 19h2"/></svg>
         </button>
-        <button class="iphone-install-button" id="iphoneInstallButton" type="button" aria-label="Install on iPhone">
-          <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
-        </button>
         <button class="mobile-profile-button" id="mobileProfileButton" type="button" aria-label="Open profile">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 5-7 8-7s7 2 8 7"/></svg>
         </button>
@@ -278,23 +275,6 @@
     <button id="toastUndo" type="button" hidden>Undo</button>
   </div>
   <div class="confetti" id="confetti"></div>
-
-  <section class="install-sheet" id="installSheet" aria-label="Install Dayline on iPhone">
-    <button class="install-backdrop" id="installBackdrop" aria-label="Close install instructions"></button>
-    <div class="install-dialog" role="dialog" aria-modal="true" aria-labelledby="installTitle">
-      <div class="install-grip"></div>
-      <div class="install-app-icon">
-        <svg viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#f2f0e9"/><circle cx="256" cy="256" r="178" fill="#18211d"/><circle cx="256" cy="256" r="116" fill="#fffef9"/><path d="M205 264l35 36 76-86" fill="none" stroke="#d8ee87" stroke-width="38" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </div>
-      <h2 id="installTitle">Add Dayline to iPhone</h2>
-      <p>Open this app in Safari, then follow these two steps.</p>
-      <ol class="install-steps">
-        <li><span>1</span><div><strong>Tap Share</strong><small>At the bottom of Safari</small></div></li>
-        <li><span>2</span><div><strong>Add to Home Screen</strong><small>Tap Add in the top-right corner</small></div></li>
-      </ol>
-      <button class="install-done" id="installDone">Got it</button>
-    </div>
-  </section>
 
   <section class="profile-sheet" id="profileSheet" aria-label="Profile settings">
     <button class="profile-backdrop" id="profileBackdrop" aria-label="Close profile"></button>
