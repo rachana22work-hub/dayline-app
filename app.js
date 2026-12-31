@@ -737,12 +737,121 @@ $("#profileSave").addEventListener("click", async () => {
   closeProfile();
 });
 
-notificationToggle.addEventListener("change", updateNotificationStatus);
+notificationToggle.addEventListener("change", async () => {
+  if (notificationToggle.checked) {
+    if (!("Notification" in window)) {
+      notificationToggle.checked = false;
+      updateNotificationStatus();
+      return;
+    }
+    const permission = Notification.permission === "granted"
+      ? "granted"
+      : await Notification.requestPermission();
+    if (permission === "granted") {
+      localStorage.setItem("dayline-daily-reminders", "enabled");
+    } else {
+      notificationToggle.checked = false;
+      localStorage.setItem("dayline-daily-reminders", "disabled");
+    }
+  } else {
+    localStorage.setItem("dayline-daily-reminders", "disabled");
+  }
+  updateNotificationStatus();
+});
 
 if (localStorage.getItem("dayline-daily-reminders") === "enabled") {
   window.setTimeout(showPendingTaskNotification, 1500);
   window.setInterval(showPendingTaskNotification, 60 * 60 * 1000);
 }
+
+function playNewYearCelebration() {
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    const context = new AudioContextClass();
+    const notes = [261.63, 329.63, 392, 523.25, 392, 523.25];
+    notes.forEach((frequency, index) => {
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      const start = context.currentTime + index * 0.16;
+      oscillator.type = "triangle";
+      oscillator.frequency.value = frequency;
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.12, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.28);
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start(start);
+      oscillator.stop(start + 0.30);
+    });
+  } catch (_) {}
+}
+
+function getYearSummary(year) {
+  const yearTasks = tasks.filter((task) => {
+    const date = fromDateKey(task.date);
+    return date.getFullYear() === year;
+  });
+  const completed = yearTasks.filter((task) => task.completed).length;
+  return {
+    total: yearTasks.length,
+    completed,
+    percent: yearTasks.length ? Math.round((completed / yearTasks.length) * 100) : 0
+  };
+}
+
+function showNewYearCelebration(force = false) {
+  const now = new Date();
+  const priorYear = now.getFullYear() - 1;
+  const key = `dayline-new-year-${priorYear}`;
+
+  if (!force && localStorage.getItem(key) === "shown") return;
+
+  const summary = getYearSummary(priorYear);
+  const name = localStorage.getItem("dayline-profile-name");
+  $("#newYearNumber").textContent = String(now.getFullYear());
+  $("#newYearGreeting").textContent = name ? `Happy New Year, ${name}!` : "Happy New Year!";
+  $("#newYearCompleted").textContent = String(summary.completed);
+  $("#newYearPercent").textContent = `${summary.percent}%`;
+
+  if (summary.percent >= 80) {
+    $("#newYearMessage").textContent = "Exceptional year. Keep showing up—the next great year starts with today.";
+  } else if (summary.percent >= 50) {
+    $("#newYearMessage").textContent = "Strong momentum. Carry what worked into the new year and stay ahead of your tasks.";
+  } else if (summary.total) {
+    $("#newYearMessage").textContent = "Every step still counts. Reset with focus, plan clearly, and make this your strongest year.";
+  } else {
+    $("#newYearMessage").textContent = "A fresh start is here. Add your first task and begin building momentum right away.";
+  }
+
+  $("#newYearSheet").classList.add("open");
+  localStorage.setItem(key, "shown");
+  playNewYearCelebration();
+  celebrate();
+  if (navigator.vibrate) navigator.vibrate([120, 80, 120]);
+}
+
+function closeNewYearCelebration() {
+  $("#newYearSheet").classList.remove("open");
+}
+
+$("#newYearBackdrop").addEventListener("click", closeNewYearCelebration);
+$("#newYearClose").addEventListener("click", closeNewYearCelebration);
+$("#newYearDone").addEventListener("click", closeNewYearCelebration);
+
+function scheduleNewYearCelebration() {
+  const now = new Date();
+  const isNewYearMidnight = now.getMonth() === 0 && now.getDate() === 1 && now.getHours() === 0;
+  if (isNewYearMidnight) showNewYearCelebration(false);
+
+  const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1);
+  window.setTimeout(() => {
+    showNewYearCelebration(false);
+    scheduleNewYearCelebration();
+  }, Math.max(1000, nextMidnight.getTime() - now.getTime()));
+}
+
+scheduleNewYearCelebration();
 
 const initialProfileName = localStorage.getItem("dayline-profile-name");
 if (initialProfileName) {

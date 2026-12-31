@@ -285,6 +285,24 @@
     </div>
   </section>
 
+  <section class="new-year-sheet" id="newYearSheet" aria-label="Happy New Year">
+    <button class="new-year-backdrop" id="newYearBackdrop" aria-label="Close New Year summary"></button>
+    <div class="new-year-dialog" role="dialog" aria-modal="true" aria-labelledby="newYearTitle">
+      <button class="new-year-close" id="newYearClose" aria-label="Close New Year summary">×</button>
+      <div class="new-year-art" aria-hidden="true">
+        <span>★</span><strong id="newYearNumber">2027</strong><span>★</span>
+      </div>
+      <p id="newYearGreeting">Happy New Year!</p>
+      <h2 id="newYearTitle">A year of showing up.</h2>
+      <div class="new-year-stats">
+        <div><strong id="newYearCompleted">0</strong><span>tasks completed</span></div>
+        <div><strong id="newYearPercent">0%</strong><span>completion rate</span></div>
+      </div>
+      <p class="new-year-message" id="newYearMessage">New year, fresh momentum. Keep taking one thoughtful step at a time.</p>
+      <button class="new-year-done" id="newYearDone">Enter the new year</button>
+    </div>
+  </section>
+
   <script src="app.js"></script>
 </body>
 </html>
