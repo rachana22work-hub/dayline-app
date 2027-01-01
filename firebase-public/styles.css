@@ -185,6 +185,10 @@ button { cursor: pointer; }
 }
 .goal-option.selected { border: 2px solid var(--ink); background: var(--lime); }
 .goal-option span { display: block; font-size: 19px; margin-bottom: 5px; }
+.goal-option strong,
+.goal-option small { display: block; }
+.goal-option strong { line-height: 1.25; }
+.goal-option small { color: var(--muted); font-size: 8px; margin-top: 4px; }
 .onboarding-next {
   border: 0;
   border-radius: 16px;
@@ -882,9 +886,11 @@ button { cursor: pointer; }
   padding: 7px 4px;
 }
 .profile-goal-options button span,
-.profile-goal-options button strong { display: block; }
+.profile-goal-options button strong,
+.profile-goal-options button small { display: block; }
 .profile-goal-options button span { font-size: 16px; margin-bottom: 3px; }
 .profile-goal-options button strong { font-size: 9px; }
+.profile-goal-options button small { color: var(--muted); font-size: 8px; margin-top: 3px; }
 .profile-goal-options button.selected { border: 2px solid var(--ink); background: var(--lime); }
 .notification-field {
   min-height: 68px;

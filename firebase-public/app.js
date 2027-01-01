@@ -1223,9 +1223,9 @@ const onboardingScreens = [
     button: "Start planning",
     fields: `
       <div class="goal-options" role="radiogroup" aria-label="Planning goal">
-        <button class="goal-option ${selectedGoal === "Balanced" ? "selected" : ""}" type="button" data-goal="Balanced"><span>◒</span>Balanced</button>
-        <button class="goal-option ${selectedGoal === "Focused" ? "selected" : ""}" type="button" data-goal="Focused"><span>◎</span>Focused</button>
-        <button class="goal-option ${selectedGoal === "Ambitious" ? "selected" : ""}" type="button" data-goal="Ambitious"><span>↗</span>Ambitious</button>
+        <button class="goal-option ${selectedGoal === "Balanced" ? "selected" : ""}" type="button" data-goal="Balanced"><span>◒</span><strong>Balanced Week</strong><small>Steady pace</small></button>
+        <button class="goal-option ${selectedGoal === "Focused" ? "selected" : ""}" type="button" data-goal="Focused"><span>◎</span><strong>Focused Week</strong><small>Fewer priorities</small></button>
+        <button class="goal-option ${selectedGoal === "Ambitious" ? "selected" : ""}" type="button" data-goal="Ambitious"><span>↗</span><strong>Ambitious Week</strong><small>More to achieve</small></button>
       </div>`
   }
 ];

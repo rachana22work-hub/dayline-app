@@ -1,4 +1,4 @@
-const CACHE_NAME = "dayline-v22-profile-goal";
+const CACHE_NAME = "dayline-v23-week-types";
 const APP_FILES = [
   "./",
   "./index.html",
