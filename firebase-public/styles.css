@@ -870,6 +870,22 @@ button { cursor: pointer; }
   outline: 0;
 }
 .profile-field input:focus { border-color: var(--ink); }
+.profile-goal-field { border: 0; padding: 0; margin: 0 0 12px; }
+.profile-goal-field legend { margin-bottom: 7px; font-size: 10px; font-weight: 800; }
+.profile-goal-options { display: grid; grid-template-columns: repeat(3,1fr); gap: 7px; }
+.profile-goal-options button {
+  min-height: 62px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #f8f7f1;
+  color: var(--ink);
+  padding: 7px 4px;
+}
+.profile-goal-options button span,
+.profile-goal-options button strong { display: block; }
+.profile-goal-options button span { font-size: 16px; margin-bottom: 3px; }
+.profile-goal-options button strong { font-size: 9px; }
+.profile-goal-options button.selected { border: 2px solid var(--ink); background: var(--lime); }
 .notification-field {
   min-height: 68px;
   border: 1px solid var(--line);

@@ -431,6 +431,19 @@ function renderProgress() {
   }
 }
 
+function applyPlanningStyle() {
+  const goal = localStorage.getItem("dayline-planning-goal") || "Balanced";
+  const companionKicker = $("#mascotKicker");
+  if (!companionKicker) return;
+  if (goal === "Focused") {
+    companionKicker.textContent = "FOCUS MODE";
+  } else if (goal === "Ambitious") {
+    companionKicker.textContent = "MOMENTUM MODE";
+  } else {
+    companionKicker.textContent = "YOUR DAILY GUIDE";
+  }
+}
+
 function updateMascot(items, completed, percent) {
   const card = $("#mascotCard");
   const title = $("#mascotTitle");
@@ -439,22 +452,44 @@ function updateMascot(items, completed, percent) {
   card.classList.remove("celebrating");
   card.dataset.state = "idle";
   const greeting = profileName ? `Hi ${profileName}!` : null;
+  const goal = localStorage.getItem("dayline-planning-goal") || "Balanced";
+  const goalMessage = goal === "Focused"
+    ? "Protect the next block and finish one clear task."
+    : goal === "Ambitious"
+      ? "Aim high: choose the next win and build momentum."
+      : "One focused task can change the pace of your day.";
 
   if (!items.length) {
     title.textContent = greeting || "Ready when you are!";
-    message.textContent = "Add a task and take the first step.";
+    message.textContent = goalMessage;
   } else if (percent === 100) {
     title.textContent = greeting || "All done — amazing!";
     message.textContent = "You completed every task. Take a bow!";
     card.classList.add("celebrating");
     card.dataset.state = "complete";
   } else if (percent >= 50) {
-    title.textContent = greeting || "Great progress!";
-    message.textContent = `${completed} down — keep going, you’re almost there.`;
+    title.textContent = goal === "Focused"
+      ? (greeting || "Stay focused!")
+      : goal === "Ambitious"
+        ? (greeting || "Strong momentum!")
+        : (greeting || "Great progress!");
+    message.textContent = goal === "Focused"
+      ? `${completed} complete — protect the next focus block.`
+      : goal === "Ambitious"
+        ? `${completed} complete — aim for the next strong win.`
+        : `${completed} down — keep going, you’re almost there.`;
     card.dataset.state = "progress";
   } else {
-    title.textContent = greeting || "You’ve got this!";
-    message.textContent = `${items.length - completed} ${items.length - completed === 1 ? "task" : "tasks"} left — one step at a time.`;
+    title.textContent = goal === "Focused"
+      ? (greeting || "Protect your focus.")
+      : goal === "Ambitious"
+        ? (greeting || "Push the pace.")
+        : (greeting || "You’ve got this!");
+    message.textContent = goal === "Focused"
+      ? `${items.length - completed} left — complete the most important one first.`
+      : goal === "Ambitious"
+        ? `${items.length - completed} left — turn the next task into a win.`
+        : `${items.length - completed} ${items.length - completed === 1 ? "task" : "tasks"} left — one step at a time.`;
   }
 }
 
@@ -550,6 +585,7 @@ function render() {
   renderYearCard();
   renderStreak();
   renderDailyQuote();
+  applyPlanningStyle();
 }
 
 function toggleTask(id) {
@@ -864,6 +900,11 @@ function setProfileName(name) {
 
 function openProfile() {
   profileNameInput.value = localStorage.getItem("dayline-profile-name") || "";
+  const profileGoal = localStorage.getItem("dayline-planning-goal") || "Balanced";
+  selectedGoal = profileGoal;
+  document.querySelectorAll("[data-profile-goal]").forEach((option) => {
+    option.classList.toggle("selected", option.dataset.profileGoal === profileGoal);
+  });
   notificationToggle.checked = localStorage.getItem("dayline-daily-reminders") === "enabled";
   updateNotificationStatus();
   profileSheet.classList.add("open");
@@ -974,6 +1015,16 @@ async function sendTestNotification() {
 
 $("#profileButton").addEventListener("click", openProfile);
 $("#mobileProfileButton").addEventListener("click", openProfile);
+document.querySelectorAll("[data-profile-goal]").forEach((option) => {
+  option.addEventListener("click", () => {
+    selectedGoal = option.dataset.profileGoal;
+    localStorage.setItem("dayline-planning-goal", selectedGoal);
+    document.querySelectorAll("[data-profile-goal]").forEach((item) => {
+      item.classList.toggle("selected", item === option);
+    });
+    applyPlanningStyle();
+  });
+});
 $("#profileClose").addEventListener("click", closeProfile);
 $("#profileBackdrop").addEventListener("click", closeProfile);
 $("#notificationTest").addEventListener("click", sendTestNotification);
@@ -982,6 +1033,14 @@ $("#profileSave").addEventListener("click", async () => {
   if (!saved) {
     profileNameInput.focus();
     return;
+  }
+  localStorage.setItem("dayline-planning-goal", selectedGoal);
+  if (window.DaylineCloud) {
+    window.DaylineCloud.saveProfile({
+      name: profileNameInput.value.trim(),
+      goal: selectedGoal,
+      updatedAt: new Date().toISOString()
+    }).catch(() => {});
   }
 
   if (notificationToggle.checked) {
@@ -1146,41 +1205,28 @@ if ("serviceWorker" in navigator) {
 }
 
 let onboardingStep = 0;
-let selectedGoal = "Balanced";
+let selectedGoal = localStorage.getItem("dayline-planning-goal") || "Balanced";
+let onboardingName = localStorage.getItem("dayline-profile-name") || "";
 
 const onboardingScreens = [
   {
-    step: "WELCOME TO DAYLINE",
-    title: "Turn small steps into steady progress.",
-    text: "Plan your day, keep a clear history, and finish with a little more momentum.",
-    button: "Let’s begin",
-    fields: ""
-  },
-  {
     step: "MAKE IT YOURS",
     title: "What should we call you?",
-    text: "Use a name that makes the app feel more personal.",
+    text: "Use a name that makes Dayline feel personal.",
     button: "Continue",
     fields: '<input class="onboarding-input" id="onboardingName" maxlength="40" placeholder="Your name" autocomplete="name" />'
   },
   {
     step: "CHOOSE YOUR RHYTHM",
     title: "What kind of week are you building?",
-    text: "This helps shape the energy of your daily companion.",
-    button: "Continue",
+    text: "Dayline will adapt your progress and encouragement to your rhythm.",
+    button: "Start planning",
     fields: `
       <div class="goal-options" role="radiogroup" aria-label="Planning goal">
-        <button class="goal-option selected" type="button" data-goal="Balanced"><span>◒</span>Balanced</button>
-        <button class="goal-option" type="button" data-goal="Focused"><span>◎</span>Focused</button>
-        <button class="goal-option" type="button" data-goal="Ambitious"><span>↗</span>Ambitious</button>
+        <button class="goal-option ${selectedGoal === "Balanced" ? "selected" : ""}" type="button" data-goal="Balanced"><span>◒</span>Balanced</button>
+        <button class="goal-option ${selectedGoal === "Focused" ? "selected" : ""}" type="button" data-goal="Focused"><span>◎</span>Focused</button>
+        <button class="goal-option ${selectedGoal === "Ambitious" ? "selected" : ""}" type="button" data-goal="Ambitious"><span>↗</span>Ambitious</button>
       </div>`
-  },
-  {
-    step: "ADD YOUR FIRST TASKS",
-    title: "Start with one or more wins.",
-    text: "Write one task per line. You can add, edit, and remove tasks anytime.",
-    button: "Start planning",
-    fields: '<textarea class="initial-task-input" id="initialTasks" maxlength="600" placeholder="Plan tomorrow&#10;Take a 20-minute walk&#10;Read for 15 minutes"></textarea>'
   }
 ];
 
@@ -1206,33 +1252,16 @@ function renderOnboarding() {
 }
 
 function finishOnboarding() {
-  const nameInput = $("#onboardingName");
-  if (nameInput && nameInput.value.trim()) {
-    const name = nameInput.value.trim();
-    const profileName = document.querySelector(".profile strong");
-    if (profileName) profileName.textContent = `${name}’s workspace`;
-    localStorage.setItem("dayline-profile-name", name);
+  if (onboardingName) {
+    setProfileName(onboardingName);
   }
   localStorage.setItem("dayline-planning-goal", selectedGoal);
-  const initialTaskInput = $("#initialTasks");
-  if (initialTaskInput) {
-    const initialTaskTitles = initialTaskInput.value
-      .split(/\n|;/)
-      .map((title) => title.trim())
-      .filter(Boolean)
-      .slice(0, 20);
-    if (initialTaskTitles.length) {
-      const today = toDateKey(new Date());
-      tasks = initialTaskTitles.map((title) => ({
-        id: createId(),
-        title,
-        description: "",
-        date: today,
-        completed: false,
-        category: "Task"
-      }));
-      saveTasks();
-    }
+  if (window.DaylineCloud) {
+    window.DaylineCloud.saveProfile({
+      name: localStorage.getItem("dayline-profile-name") || "",
+      goal: selectedGoal,
+      updatedAt: new Date().toISOString()
+    }).catch(() => {});
   }
   localStorage.setItem(ONBOARDING_KEY, "complete");
   $("#onboarding").classList.add("hidden");
@@ -1241,6 +1270,10 @@ function finishOnboarding() {
 }
 
 $("#onboardingNext").addEventListener("click", () => {
+  if (onboardingStep === 0) {
+    const nameInput = $("#onboardingName");
+    if (nameInput) onboardingName = nameInput.value.trim();
+  }
   if (onboardingStep < onboardingScreens.length - 1) {
     onboardingStep += 1;
     renderOnboarding();
@@ -1259,7 +1292,7 @@ if (savedProfileName) {
 
 if (localStorage.getItem(ONBOARDING_KEY) === "complete") {
   $("#onboarding").remove();
-} else {
+} else if (!window.DaylineCloud) {
   renderOnboarding();
 }
 
@@ -1290,7 +1323,20 @@ async function hydrateFromDatabase() {
     if (window.DaylineCloud) {
       try {
         const cloudProfile = await window.DaylineCloud.getProfile();
-        if (cloudProfile && cloudProfile.name) setProfileName(cloudProfile.name);
+        if (cloudProfile && cloudProfile.name) {
+          setProfileName(cloudProfile.name);
+          localStorage.setItem(ONBOARDING_KEY, "complete");
+          if (cloudProfile.goal) {
+            localStorage.setItem("dayline-planning-goal", cloudProfile.goal);
+            selectedGoal = cloudProfile.goal;
+          }
+          const onboarding = $("#onboarding");
+          if (onboarding) onboarding.remove();
+          applyPlanningStyle();
+        } else {
+          const onboarding = $("#onboarding");
+          if (onboarding) renderOnboarding();
+        }
       } catch (_) {}
       await new Promise((resolve) => {
         window.DaylineCloud.start(({ connected, tasks: cloudTasks }) => {

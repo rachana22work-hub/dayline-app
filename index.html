@@ -20,7 +20,7 @@
     <div class="onboarding-shell">
       <button class="onboarding-close" id="onboardingClose" aria-label="Close setup">×</button>
       <div class="onboarding-progress" aria-label="Setup progress">
-        <span class="active"></span><span></span><span></span><span></span>
+        <span class="active"></span><span></span>
       </div>
       <div class="onboarding-illustration" id="onboardingIllustration">
         <div class="orbit orbit-one"></div>
@@ -291,6 +291,15 @@
         <span>Name</span>
         <input id="profileNameInput" maxlength="40" autocomplete="name" placeholder="Enter your name" />
       </label>
+
+      <fieldset class="profile-goal-field">
+        <legend>What kind of week are you building?</legend>
+        <div class="profile-goal-options">
+          <button type="button" data-profile-goal="Balanced"><span>◒</span><strong>Balanced</strong></button>
+          <button type="button" data-profile-goal="Focused"><span>◎</span><strong>Focused</strong></button>
+          <button type="button" data-profile-goal="Ambitious"><span>↗</span><strong>Ambitious</strong></button>
+        </div>
+      </fieldset>
 
       <label class="notification-field" for="notificationToggle">
         <div>

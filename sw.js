@@ -1,4 +1,4 @@
-const CACHE_NAME = "dayline-v20-firebase";
+const CACHE_NAME = "dayline-v22-profile-goal";
 const APP_FILES = [
   "./",
   "./index.html",
