@@ -572,7 +572,17 @@ function renderHeading() {
   } else {
     $("#eyebrow").textContent = selectedDate === todayKey ? "TODAY" : date.toLocaleDateString("en-US", { weekday: "long" }).toUpperCase();
     $("#pageTitle").textContent = selectedDate === todayKey ? "My day" : date.toLocaleDateString("en-US", { month: "long", day: "numeric" });
-    $("#listTitle").textContent = selectedDate === todayKey ? "Today’s tasks" : "Tasks for the day";
+    if (selectedDate === todayKey) {
+      const goal = localStorage.getItem("dayline-planning-goal")
+        || "Balanced";
+      $("#listTitle").textContent = goal === "Focused"
+        ? "Today’s tasks · Let’s keep a focused week"
+        : goal === "Ambitious"
+          ? "Today’s tasks · Ready for an ambitious week?"
+          : "Today’s tasks · Let’s keep a balanced week";
+    } else {
+      $("#listTitle").textContent = "Tasks for the day";
+    }
   }
 }
 
@@ -823,48 +833,6 @@ $("#phonePreviewButton").addEventListener("click", () => {
 });
 
 
-$("#exportDataButton").addEventListener("click", () => {
-  const backup = {
-    version: 1,
-    exportedAt: new Date().toISOString(),
-    tasks,
-    profile: {
-      name: localStorage.getItem("dayline-profile-name") || "",
-      goal: localStorage.getItem("dayline-planning-goal") || "Balanced"
-    }
-  };
-  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `dayline-backup-${toDateKey(new Date())}.json`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
-  showUndoToast("Backup exported");
-});
-
-$("#importDataButton").addEventListener("click", () => $("#importDataInput").click());
-$("#importDataInput").addEventListener("change", async (event) => {
-  const file = event.target.files && event.target.files[0];
-  if (!file) return;
-  try {
-    const backup = JSON.parse(await file.text());
-    if (!Array.isArray(backup.tasks)) throw new Error("Invalid backup");
-    undoSnapshot = tasks.map((item) => ({ ...item }));
-    tasks = backup.tasks;
-    if (backup.profile && backup.profile.name) {
-      setProfileName(backup.profile.name);
-    }
-    saveTasks();
-    render();
-    showUndoToast("Backup restored");
-  } catch (_) {
-    showUndoToast("Could not restore backup");
-  }
-  event.target.value = "";
-});
 
 $("#themeButton").addEventListener("click", () => {
   document.body.classList.toggle("dark");
@@ -888,6 +856,7 @@ function setProfileName(name) {
     window.DaylineCloud.saveProfile({
       name: cleanName,
       goal: localStorage.getItem("dayline-planning-goal") || "Balanced",
+      dailyReminders: localStorage.getItem("dayline-daily-reminders") === "enabled",
       updatedAt: new Date().toISOString()
     }).catch(() => {});
   }
@@ -1039,6 +1008,7 @@ $("#profileSave").addEventListener("click", async () => {
     window.DaylineCloud.saveProfile({
       name: profileNameInput.value.trim(),
       goal: selectedGoal,
+      dailyReminders: notificationToggle.checked,
       updatedAt: new Date().toISOString()
     }).catch(() => {});
   }
@@ -1087,12 +1057,30 @@ notificationToggle.addEventListener("change", async () => {
       : await Notification.requestPermission();
     if (permission === "granted") {
       localStorage.setItem("dayline-daily-reminders", "enabled");
+      notificationToggle.checked = true;
+      if (window.DaylineCloud) {
+        window.DaylineCloud.saveProfile({
+          name: localStorage.getItem("dayline-profile-name") || "",
+          goal: localStorage.getItem("dayline-planning-goal") || "Balanced",
+          dailyReminders: true,
+          updatedAt: new Date().toISOString()
+        }).catch(() => {});
+      }
     } else {
       notificationToggle.checked = false;
       localStorage.setItem("dayline-daily-reminders", "disabled");
     }
   } else {
     localStorage.setItem("dayline-daily-reminders", "disabled");
+    notificationToggle.checked = false;
+    if (window.DaylineCloud) {
+      window.DaylineCloud.saveProfile({
+        name: localStorage.getItem("dayline-profile-name") || "",
+        goal: localStorage.getItem("dayline-planning-goal") || "Balanced",
+        dailyReminders: false,
+        updatedAt: new Date().toISOString()
+      }).catch(() => {});
+    }
   }
   updateNotificationStatus();
 });
@@ -1329,6 +1317,13 @@ async function hydrateFromDatabase() {
           if (cloudProfile.goal) {
             localStorage.setItem("dayline-planning-goal", cloudProfile.goal);
             selectedGoal = cloudProfile.goal;
+          }
+          if (typeof cloudProfile.dailyReminders === "boolean") {
+            localStorage.setItem(
+              "dayline-daily-reminders",
+              cloudProfile.dailyReminders ? "enabled" : "disabled"
+            );
+            notificationToggle.checked = cloudProfile.dailyReminders;
           }
           const onboarding = $("#onboarding");
           if (onboarding) onboarding.remove();

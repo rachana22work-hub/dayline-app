@@ -1,4 +1,4 @@
-const CACHE_NAME = "dayline-v23-week-types";
+const CACHE_NAME = "dayline-v24-week-reminder";
 const APP_FILES = [
   "./",
   "./index.html",
