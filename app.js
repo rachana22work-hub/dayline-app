@@ -93,6 +93,9 @@ function saveTasks() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
   localStorage.setItem(STORAGE_BACKUP_KEY, JSON.stringify(tasks));
   saveTasksToIndexedDb();
+  if (window.DaylineCloud) {
+    window.DaylineCloud.saveAllTasks(tasks).catch(() => {});
+  }
   fetch("/api/tasks/sync", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
@@ -845,6 +848,13 @@ function setProfileName(name) {
   const cleanName = name.trim();
   if (!cleanName) return false;
   localStorage.setItem("dayline-profile-name", cleanName);
+  if (window.DaylineCloud) {
+    window.DaylineCloud.saveProfile({
+      name: cleanName,
+      goal: localStorage.getItem("dayline-planning-goal") || "Balanced",
+      updatedAt: new Date().toISOString()
+    }).catch(() => {});
+  }
   const profileName = document.querySelector(".profile strong");
   const avatar = document.querySelector(".avatar");
   if (profileName) profileName.textContent = `${cleanName}’s workspace`;
@@ -1277,6 +1287,32 @@ restoreTasksFromIndexedDb();
 
 async function hydrateFromDatabase() {
   try {
+    if (window.DaylineCloud) {
+      try {
+        const cloudProfile = await window.DaylineCloud.getProfile();
+        if (cloudProfile && cloudProfile.name) setProfileName(cloudProfile.name);
+      } catch (_) {}
+      await new Promise((resolve) => {
+        window.DaylineCloud.start(({ connected, tasks: cloudTasks }) => {
+          if (connected && Array.isArray(cloudTasks)) {
+            if (cloudTasks.length) {
+              tasks = cloudTasks;
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+              localStorage.setItem(STORAGE_BACKUP_KEY, JSON.stringify(tasks));
+              saveTasksToIndexedDb();
+              render();
+            } else {
+              const localTasks = loadTasks();
+              if (Array.isArray(localTasks) && localTasks.length) {
+                tasks = localTasks;
+                window.DaylineCloud.saveAllTasks(localTasks).catch(() => {});
+              }
+            }
+          }
+          resolve();
+        });
+      });
+    }
     const response = await fetch("/api/tasks", { cache: "no-store" });
     if (!response.ok) return;
     const data = await response.json();

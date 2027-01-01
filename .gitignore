@@ -1,12 +1,7 @@
-{
-  "name": "dayline-app",
-  "version": "1.0.0",
-  "private": true,
-  "scripts": {
-    "start": "node server.js"
-  }
-}
 node_modules/
+.firebase/
+.venv/
 dayline.sqlite
 dayline.sqlite-shm
 dayline.sqlite-wal
+firebase-debug.log

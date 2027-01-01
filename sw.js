@@ -1,9 +1,10 @@
-const CACHE_NAME = "dayline-v19-persistent";
+const CACHE_NAME = "dayline-v20-firebase";
 const APP_FILES = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
+  "./firebase-cloud.js",
   "./manifest.json",
   "./icon.svg",
   "./phone-preview.html"
