@@ -93,6 +93,11 @@ function saveTasks() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
   localStorage.setItem(STORAGE_BACKUP_KEY, JSON.stringify(tasks));
   saveTasksToIndexedDb();
+  fetch("/api/tasks/sync", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tasks })
+  }).catch(() => {});
 }
 
 function openDaylineDb() {
@@ -129,21 +134,16 @@ function escapeHtml(value) {
 }
 
 function getTasksForDate(dateKey) {
-  const exact = tasks.filter((task) => task.date === dateKey);
   const expanded = [];
   const seen = new Set();
 
-  exact.forEach((task) => {
-    const key = `${task.seriesId || task.id}:${task.date}`;
-    if (!seen.has(key)) {
-      seen.add(key);
-      expanded.push(task);
-    }
-  });
-
   const date = fromDateKey(dateKey);
   tasks.forEach((task) => {
-    if (!task.repeat || task.repeat === "none" || !task.seriesId) return;
+    if (task.seriesOccurrence) return;
+    if (!task.seriesId) {
+      if (task.date === dateKey) expanded.push(task);
+      return;
+    }
     const start = fromDateKey(task.date);
     if (date < start) return;
 
@@ -163,11 +163,17 @@ function getTasksForDate(dateKey) {
     const key = `${task.seriesId}:${dateKey}`;
     if (seen.has(key)) return;
     seen.add(key);
+    const override = tasks.find((item) =>
+      item.seriesOccurrence && item.seriesId === task.seriesId && item.date === dateKey
+    );
     expanded.push({
       ...task,
       id: `${task.seriesId}:${dateKey}`,
       date: dateKey,
-      occurrenceOf: task.seriesId
+      occurrenceOf: task.seriesId,
+      completed: Boolean(override?.completed),
+      skipped: Boolean(override?.skipped),
+      seriesOccurrence: true
     });
   });
 
@@ -302,7 +308,7 @@ function renderTasks() {
       || (task.category || "").toLowerCase().includes(search)
     );
   }
-  if (taskFilter === "open") items = items.filter((task) => !task.completed);
+  if (taskFilter === "open") items = items.filter((task) => !task.completed && !task.skipped);
   if (taskFilter === "completed") items = items.filter((task) => task.completed);
   if (taskFilter === "high") items = items.filter((task) => task.priority === "high");
   $("#taskCount").textContent = `${items.length} ${items.length === 1 ? "task" : "tasks"}`;
@@ -329,8 +335,7 @@ function renderTasks() {
           year: activeView === "history" ? "numeric" : undefined
         });
     return `
-      <article class="task-item ${task.completed ? "completed" : ""} priority-${escapeHtml(task.priority || "normal")}" data-id="${task.id}">
-        <button class="check-button" aria-label="${task.completed ? "Mark incomplete" : "Mark complete"}">${task.completed ? "✓" : ""}</button>
+      <article class="task-item ${task.completed ? "completed" : ""} ${task.skipped ? "skipped" : ""} priority-${escapeHtml(task.priority || "normal")}" data-id="${task.id}">
         <div>
           <span class="task-name">${escapeHtml(task.title)}</span>
           ${task.description ? `<span class="task-description">${escapeHtml(task.description)}</span>` : ""}
@@ -347,6 +352,8 @@ function renderTasks() {
           <span class="task-meta">${dateLabel}</span>
         </div>
         <div class="task-actions">
+          <button class="status-button done-button ${task.completed ? "active" : ""}" aria-label="Mark task done" title="Done">Done</button>
+          <button class="status-button skipped-button ${task.skipped ? "active" : ""}" aria-label="Mark task skipped" title="Skipped">Skipped</button>
           <button class="edit-button" aria-label="Edit task">✎</button>
           <button class="delete-button" aria-label="Delete task">×</button>
         </div>
@@ -355,7 +362,8 @@ function renderTasks() {
 
   taskList.querySelectorAll(".task-item").forEach((item) => {
     const id = item.dataset.id;
-    item.querySelector(".check-button").addEventListener("click", () => toggleTask(id));
+    item.querySelector(".done-button").addEventListener("click", () => setTaskStatus(id, "done"));
+    item.querySelector(".skipped-button").addEventListener("click", () => setTaskStatus(id, "skipped"));
     item.querySelector(".delete-button").addEventListener("click", () => deleteTask(id));
     item.querySelector(".edit-button").addEventListener("click", () => openTaskEditor(id));
     item.querySelector(".task-repeat-control select").addEventListener("change", (event) => {
@@ -542,33 +550,53 @@ function render() {
 }
 
 function toggleTask(id) {
+  setTaskStatus(id, "done");
+}
+
+function setTaskStatus(id, status) {
   const task = tasks.find((item) => item.id === id)
     || tasks.find((item) => item.seriesId && id.startsWith(`${item.seriesId}:`));
   if (!task) return;
-  const occurrenceDate = id.includes(":") ? id.slice(id.indexOf(":") + 1) : task.date;
-  if (task.seriesId) {
-    const occurrence = tasks.find((item) => item.id === id);
-    if (occurrence) {
-      occurrence.completed = !occurrence.completed;
-    } else {
-      tasks.push({
+
+  const isOccurrence = id.includes(":") && task.seriesId;
+  const occurrenceDate = isOccurrence ? id.slice(id.indexOf(":") + 1) : task.date;
+
+  if (isOccurrence) {
+    let occurrence = tasks.find((item) => item.id === id);
+    if (!occurrence) {
+      occurrence = {
         ...task,
-        id: `${task.seriesId}:${occurrenceDate}`,
+        id,
         date: occurrenceDate,
-        completed: true,
+        completed: false,
+        skipped: false,
         seriesOccurrence: true
-      });
+      };
+      tasks.push(occurrence);
+    }
+    if (status === "done") {
+      occurrence.completed = !occurrence.completed;
+      occurrence.skipped = false;
+    } else {
+      occurrence.skipped = !occurrence.skipped;
+      occurrence.completed = false;
     }
   } else {
-    task.completed = !task.completed;
+    if (status === "done") {
+      task.completed = !task.completed;
+      task.skipped = false;
+    } else {
+      task.skipped = !task.skipped;
+      task.completed = false;
+    }
   }
+
   saveTasks();
   render();
-  if (task.completed) {
+  if ((status === "done" && (isOccurrence
+    ? tasks.find((item) => item.id === id)?.completed
+    : task.completed))) {
     celebrate();
-    const mascot = $("#mascotCard");
-    mascot.classList.add("just-celebrated");
-    window.setTimeout(() => mascot.classList.remove("just-celebrated"), 2200);
   }
 }
 
@@ -1246,6 +1274,32 @@ async function restoreTasksFromIndexedDb() {
 }
 
 restoreTasksFromIndexedDb();
+
+async function hydrateFromDatabase() {
+  try {
+    const response = await fetch("/api/tasks", { cache: "no-store" });
+    if (!response.ok) return;
+    const data = await response.json();
+    const serverTasks = Array.isArray(data.tasks) ? data.tasks : [];
+    if (serverTasks.length) {
+      tasks = serverTasks;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+      localStorage.setItem(STORAGE_BACKUP_KEY, JSON.stringify(tasks));
+    } else {
+      const local = loadTasks();
+      if (Array.isArray(local) && local.length) {
+        await fetch("/api/tasks/migrate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tasks: local })
+        }).catch(() => {});
+      }
+    }
+  } catch (_) {}
+  render();
+}
+
+hydrateFromDatabase();
 
 window.setInterval(() => {
   quoteIndex = (quoteIndex + 1) % POWER_PRINCIPLES.length;

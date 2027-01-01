@@ -1,4 +1,4 @@
-const CACHE_NAME = "dayline-v18-bright";
+const CACHE_NAME = "dayline-v19-persistent";
 const APP_FILES = [
   "./",
   "./index.html",
